@@ -749,7 +749,7 @@ Versions below are the ones locked in `uv.lock`, which the Falcon image installs
 
 | Package | Locked version |
 |---|---|
-| Python | ≥3.10, <3.14 |
+| Python | ≥3.11, <3.14 |
 | dagster | 1.13.29 |
 | dagster-dbt | 0.29.29 |
 | dbt-core | 1.11.11 |
