@@ -287,11 +287,13 @@ def cmd_crowsnest(args: argparse.Namespace) -> None:
 
     from datavloot_platform.crowsnest import mcp_server
     from datavloot_platform.crowsnest.config import get_config, sql_write_enabled
+    from datavloot_platform.crowsnest.loopback import dev_origins
     from datavloot_platform.crowsnest.server import create_app
 
     try:
         sql_write = sql_write_enabled(args.host)
         mcp_tools = mcp_server.enabled_tools()
+        dev_origins()
     except ValueError as e:
         sys.exit(f"Error: {e}")
 
