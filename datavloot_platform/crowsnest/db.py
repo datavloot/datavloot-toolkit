@@ -71,15 +71,15 @@ def _harden(
     if lake_data:
         allowed = pathlib.Path(lake_data).as_posix().rstrip("/") + "/"
         statements = (
-            f"SET allowed_directories=['{allowed}']",
+            f"SET allowed_directories=[{storage.sql_string(allowed)}]",
             "SET enable_external_access=false",
             "SET lock_configuration=true",
         )
     elif db_file:
         path = pathlib.Path(db_file).as_posix()
         statements = (
-            f"SET allowed_paths=['{path}', '{path}.wal']",
-            f"SET allowed_directories=['{path}.tmp/']",
+            f"SET allowed_paths=[{storage.sql_string(path)}, {storage.sql_string(path + '.wal')}]",
+            f"SET allowed_directories=[{storage.sql_string(path + '.tmp/')}]",
             "SET enable_external_access=false",
             "SET lock_configuration=true",
         )

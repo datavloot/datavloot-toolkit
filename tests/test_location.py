@@ -128,6 +128,11 @@ def test_a_deep_path_is_fine_when_long_paths_are_on(tmp_path, long_paths):
     assert location.project_warnings(deep, "sales", env={}) == []
 
 
+def test_a_quote_in_the_path_warns(tmp_path, long_paths):
+    warnings = location.project_warnings(tmp_path / "demo's" / "sales", "sales", env={})
+    assert len(warnings) == 1 and "single quote" in warnings[0]
+
+
 def test_a_deep_environment_warns_when_long_paths_are_off(long_paths):
     long_paths(False)
     assert location.environment_warnings("C:/" + "e" * 120) != []
