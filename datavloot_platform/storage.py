@@ -140,6 +140,15 @@ else:
         fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
+def sql_string(value: str) -> str:
+    """`value` as a SQL string literal: quoted, with any single quote doubled.
+
+    Paths go into ATTACH and SET statements as literals; a folder such as
+    `demo's` otherwise ends the string early and the statement fails to parse.
+    """
+    return "'" + str(value).replace("'", "''") + "'"
+
+
 def attach_statement(
     catalog: pathlib.Path,
     data: pathlib.Path,
@@ -150,7 +159,7 @@ def attach_statement(
 ) -> str:
     """The ATTACH for a lake, with the options every attach needs (see the module docstring)."""
     options = [
-        f"DATA_PATH '{pathlib.Path(data).as_posix()}/'",
+        f"DATA_PATH {sql_string(pathlib.Path(data).as_posix() + '/')}",
         "OVERRIDE_DATA_PATH true",
         "META_JOURNAL_MODE 'WAL'",
     ]
@@ -158,7 +167,7 @@ def attach_statement(
         options.append("READ_ONLY")
     attach = "ATTACH IF NOT EXISTS" if if_not_exists else "ATTACH"
     return (
-        f"{attach} 'ducklake:sqlite:{pathlib.Path(catalog).as_posix()}' AS {alias} "
+        f"{attach} {sql_string('ducklake:sqlite:' + pathlib.Path(catalog).as_posix())} AS {alias} "
         f"({', '.join(options)})"
     )
 
@@ -294,6 +303,14 @@ def dlt_destination(project_dir: pathlib.Path | None = None):
     from dlt.destinations.impl.ducklake.configuration import DuckLakeCredentials
 
     project_dir = _resolve(project_dir)
+    if "'" in str(lake_dir(project_dir)):
+        # dlt puts these paths into its ATTACH unescaped, and also uses them as
+        # folder names, so they cannot be escaped here. Say so, instead of the
+        # parser error dlt would give.
+        raise ValueError(
+            f"The lake's path {lake_dir(project_dir)} contains a single quote, which dlt "
+            "cannot load into. Move the project to a folder without one."
+        )
     data = data_path(project_dir)
     data.mkdir(parents=True, exist_ok=True)
     return ducklake(

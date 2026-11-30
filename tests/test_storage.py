@@ -121,6 +121,19 @@ def test_a_created_lake_is_in_wal_mode(project):
         con.close()
 
 
+def test_a_quote_in_the_project_path_does_not_break_the_attach(tmp_path, monkeypatch):
+    """A project under a folder such as `demo's` failed with a parser error on ATTACH."""
+    pytest.importorskip("duckdb")
+    monkeypatch.delenv(storage.LAKE_DIR_ENV, raising=False)
+    root = tmp_path / "demo's" / "sales"
+    root.mkdir(parents=True)
+    (root / "dbt_project.yml").write_text("name: 'sales'\n", encoding="utf-8")
+
+    _write(root, 5)
+
+    assert _count(root) == 5
+
+
 def test_the_current_directory_does_not_decide_where_data_goes(project, tmp_path, monkeypatch):
     """
     A relative data path follows the current directory, so a notebook and a

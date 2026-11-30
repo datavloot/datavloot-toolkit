@@ -166,6 +166,14 @@ def project_warnings(path: pathlib.Path, project_name: str, env=None) -> list[st
             f"for example {suggestion}."
         )
 
+    if "'" in str(path):
+        warnings.append(
+            f"'{path}' contains a single quote. dlt writes the lake's path into SQL "
+            "without escaping it, so loading data into the lake fails with a parser "
+            "error. Use a folder name without a quote, for example "
+            f"{suggestion}."
+        )
+
     if not long_paths_enabled():
         needed = room_needed_below_project(project_name)
         if not fits_windows_max_path(path, needed):
