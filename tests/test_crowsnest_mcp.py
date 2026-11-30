@@ -403,7 +403,8 @@ def test_the_crows_nest_imports_without_the_mcp_package(warehouse):
         "import sys; sys.modules['mcp'] = None\n"
         "from fastapi.testclient import TestClient\n"
         "from datavloot_platform.crowsnest.server import create_app\n"
-        "print(TestClient(create_app(host='127.0.0.1')).get('/api/health').status_code)\n"
+        "app = create_app(host='127.0.0.1')\n"
+        "print(TestClient(app, base_url='http://127.0.0.1:8080').get('/api/health').status_code)\n"
     )
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120)
     assert result.stdout.strip() == "200", result.stderr
