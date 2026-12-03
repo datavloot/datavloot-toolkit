@@ -15,7 +15,7 @@
 # repository install-project.sh.
 #
 # Settings, as environment variables (`curl ... | DATAVLOOT_DIR=~/demo bash`):
-#   DATAVLOOT_DEMO     which demo: noaa (the default), spotify, ... (`datavloot demo --list`)
+#   DATAVLOOT_DEMO     which demo: noaa (the default), spotify, github or green_energy
 #   DATAVLOOT_DIR      where the demo goes (default: ~/optimist-demo, or ~/<demo>)
 #   DATAVLOOT_VERSION  a toolkit version, e.g. 0.4.0 (default: the latest release)
 #   DATAVLOOT_FROM     install the toolkit from here instead of PyPI, e.g. a checkout
@@ -168,7 +168,7 @@ start_help() {
 main() {
     local demo="${DATAVLOOT_DEMO:-noaa}" dir default
     case "$demo" in
-        ''|*[!a-z0-9_]*) fail "DATAVLOOT_DEMO='$demo' is not the name of a demo: noaa, spotify, ..." ;;
+        ''|*[!a-z0-9_]*) fail "DATAVLOOT_DEMO='$demo' is not the name of a demo: noaa, spotify, github or green_energy" ;;
     esac
     printf '\033[36mDatavloot: installing the toolkit and the %s demo\033[0m\n' "$demo"
     # NOAA keeps the folder from before there were more demos, where a re-run finds it.

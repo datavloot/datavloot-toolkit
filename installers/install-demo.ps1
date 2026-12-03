@@ -14,7 +14,7 @@
 # repository install-project.ps1.
 #
 # Settings, as environment variables (the one-liner takes no arguments):
-#   DATAVLOOT_DEMO     which demo: noaa (the default), spotify, ... (`datavloot demo --list`)
+#   DATAVLOOT_DEMO     which demo: noaa (the default), spotify, github or green_energy
 #   DATAVLOOT_DIR      where the demo goes (default: %USERPROFILE%\optimist-demo, or %USERPROFILE%\<demo>)
 #   DATAVLOOT_VERSION  a toolkit version, e.g. 0.4.0 (default: the latest release)
 #   DATAVLOOT_FROM     install the toolkit from here instead of PyPI, e.g. a checkout
@@ -177,7 +177,7 @@ function Write-StartHelp([string]$Dir) {
 function Install-Datavloot {
     $demo = if ($env:DATAVLOOT_DEMO) { $env:DATAVLOOT_DEMO } else { 'noaa' }
     if ($demo -cnotmatch '^[a-z0-9_]+$') {
-        Stop-Install "DATAVLOOT_DEMO='$demo' is not the name of a demo: noaa, spotify, ..."
+        Stop-Install "DATAVLOOT_DEMO='$demo' is not the name of a demo: noaa, spotify, github or green_energy"
     }
     Write-Host "Datavloot: installing the toolkit and the $demo demo" -ForegroundColor Cyan
     # NOAA keeps the folder from before there were more demos, where a re-run finds it.
