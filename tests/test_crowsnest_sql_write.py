@@ -8,7 +8,6 @@ could either. Every test runs against a .duckdb file and a lake.
 """
 
 import pathlib
-import sqlite3
 import subprocess
 import sys
 import textwrap
@@ -345,14 +344,25 @@ def test_an_active_run_is_found_in_dagster(monkeypatch):
 def test_a_lake_held_by_another_writer_gives_a_clear_message(writer, warehouse):
     if warehouse["kind"] != "lake":
         pytest.skip("covered for a .duckdb file below")
-    # What a pipeline does to the lake's catalog while it commits.
-    lock = sqlite3.connect(warehouse["catalog"], timeout=0)
+    # What a pipeline does to the lake's catalog while it commits. From another
+    # process: on Linux SQLite's file locks belong to the process, so DuckDB's own
+    # copy of SQLite did not see a lock taken here, and the write went through.
+    holder = subprocess.Popen(
+        [sys.executable, "-c", textwrap.dedent(f"""
+            import sqlite3, sys
+            lock = sqlite3.connect(r'{warehouse["catalog"]}', timeout=0)
+            lock.execute('BEGIN EXCLUSIVE')
+            print('ready', flush=True)
+            sys.stdin.read()
+        """)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    )
     try:
-        lock.execute("BEGIN EXCLUSIVE")
+        assert holder.stdout.readline().strip() == "ready"
         r = run(writer, f"DELETE FROM {TABLE} WHERE k = 1")
     finally:
-        lock.rollback()
-        lock.close()
+        holder.stdin.close()
+        holder.wait(timeout=30)
     assert r.status_code == 409, r.text
     assert "being written to" in r.json()["detail"]
     assert count(writer) == 10
