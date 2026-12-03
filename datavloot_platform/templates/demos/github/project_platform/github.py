@@ -5,9 +5,11 @@ Until a username and token are in .env (`uv run python -m github_platform.connec
 the pipeline reads from `sample.SampleGitHub` instead: a made-up developer with
 made-up repositories. Both go through the same `*_rows` functions.
 
-The token is a fine-grained personal access token with read-only access. With
-access to public repositories only, the calendar still counts private work,
-as a number per day without any detail.
+The token is a fine-grained personal access token with read-only access. It
+reads public repositories of anyone, so contributions to an organisation's
+public repositories come along. Private repositories of an organisation need a
+token for that organisation (one owner per fine-grained token); without one
+the calendar still counts that work, as a number per day without any detail.
 """
 
 import os
@@ -25,6 +27,11 @@ PAGE_SIZE = 100
 # A cap per repository, so a first run on a long-lived monorepo stays minutes,
 # not hours. Commits merge on their sha, so a later raise only adds the rest.
 MAX_COMMIT_PAGES = 20
+
+
+# A repository the token may not read: private to an organisation the token is
+# not for, behind the organisation's SSO, or gone since.
+_NO_ACCESS = (403, 404)
 
 
 def setting(name: str) -> str | None:
@@ -60,8 +67,10 @@ class GitHub:
                 continue
             return response
 
-    def get(self, path: str, **params) -> dict | list:
+    def get(self, path: str, missing_ok: bool = False, **params) -> dict | list | None:
         response = self._get(f"{API_URL}{path}", params or None)
+        if missing_ok and response.status_code in _NO_ACCESS:
+            return None
         response.raise_for_status()
         return response.json()
 
@@ -70,8 +79,8 @@ class GitHub:
         url, query, page = f"{API_URL}{path}", {"per_page": PAGE_SIZE, **params}, 0
         while url and (max_pages is None or page < max_pages):
             response = self._get(url, query)
-            if response.status_code == 409:  # an empty repository has no commits to list
-                return
+            if response.status_code == 409 or response.status_code in _NO_ACCESS:
+                return  # an empty repository has no commits; one the token cannot read, none to show
             response.raise_for_status()
             yield from response.json()
             url, query, page = response.links.get("next", {}).get("url"), None, page + 1
@@ -104,6 +113,7 @@ TABLES = {
     "profile": {"login": "text", "name": "text", "bio": "text", "company": "text", "location": "text",
                 "public_repos": "bigint", "followers": "bigint", "created_at": "timestamp", "origin": "text"},
     "repositories": {"repository_id": "bigint", "full_name": "text", "repository_name": "text",
+                     "owner_login": "text", "is_own": "bool",
                      "description": "text", "primary_language": "text", "topics": "text", "is_fork": "bool",
                      "is_private": "bool", "is_archived": "bool", "stars": "bigint", "forks": "bigint",
                      "homepage": "text", "html_url": "text", "created_at": "timestamp", "pushed_at": "timestamp",
@@ -135,9 +145,53 @@ def profile_rows(gh) -> list[dict]:
     }]
 
 
-def own_repositories(gh) -> list[dict]:
-    """The user's own repositories, most recently pushed first; private ones too, for the token's owner."""
-    return list(gh.pages("/user/repos", max_pages=1, affiliation="owner", sort="pushed"))
+def _years(since: date, today: date):
+    """(first, last) day of each stretch of at most 365 days: the most one contributions query may span."""
+    start = since
+    while start <= today:
+        end = min(start + timedelta(days=364), today)
+        yield start, end
+        start = end + timedelta(days=1)
+
+
+def _window(start: date, end: date) -> dict:
+    return {"from": f"{start}T00:00:00Z", "to": f"{end}T23:59:59Z"}
+
+
+CONTRIBUTED_QUERY = """
+query($login: String!, $from: DateTime!, $to: DateTime!) {
+  user(login: $login) {
+    contributionsCollection(from: $from, to: $to) {
+      commitContributionsByRepository(maxRepositories: 100) { repository { nameWithOwner } }
+      pullRequestContributionsByRepository(maxRepositories: 100) { repository { nameWithOwner } }
+    }
+  }
+}
+"""
+
+
+def repositories(gh, since: date, today: date) -> list[dict]:
+    """
+    Your own repositories, and every repository you contributed commits or pull requests to.
+
+    Own: the 100 most recently pushed, private ones too. Contributed: what
+    GitHub lists under "Contributed to" on a profile, year by year, also in
+    other people's and organisations' repositories. A private one shows only
+    when the token may read it; GitHub otherwise counts it in the calendar
+    without naming it.
+    """
+    repos = {r["full_name"].lower(): r for r in gh.pages("/user/repos", max_pages=1, affiliation="owner", sort="pushed")}
+    for start, end in _years(since, today):
+        found = gh.graphql(CONTRIBUTED_QUERY, login=gh.username, **_window(start, end))
+        collection = found["user"]["contributionsCollection"]
+        for kind in ("commitContributionsByRepository", "pullRequestContributionsByRepository"):
+            for item in collection[kind]:
+                name = item["repository"]["nameWithOwner"]
+                if name.lower() not in repos:
+                    repo = gh.get(f"/repos/{name}", missing_ok=True)
+                    if repo:
+                        repos[name.lower()] = repo
+    return list(repos.values())
 
 
 def repository_rows(gh, repos: list[dict]):
@@ -146,6 +200,8 @@ def repository_rows(gh, repos: list[dict]):
             "repository_id": repo["id"],
             "full_name": repo["full_name"],
             "repository_name": repo["name"],
+            "owner_login": repo["owner"]["login"],
+            "is_own": repo["owner"]["login"].lower() == gh.username.lower(),
             "description": repo.get("description"),
             "primary_language": repo.get("language"),
             "topics": ", ".join(repo.get("topics") or []) or None,
@@ -166,7 +222,7 @@ def language_rows(gh, repos: list[dict]):
     for repo in repos:
         if repo.get("fork"):
             continue  # a fork's languages are mostly someone else's code
-        for language, size in gh.get(f"/repos/{repo['full_name']}/languages").items():
+        for language, size in (gh.get(f"/repos/{repo['full_name']}/languages", missing_ok=True) or {}).items():
             yield {"repository_id": repo["id"], "language": language, "bytes": size, "origin": gh.origin}
 
 
@@ -174,6 +230,8 @@ def commit_rows(gh, repos: list[dict]):
     for repo in repos:
         if repo.get("fork"):
             continue
+        # By author: GitHub matches the commit's e-mail address to your account, so commits made
+        # with an address that is not on the account (Settings, Emails) are not found.
         commits = gh.pages(f"/repos/{repo['full_name']}/commits", max_pages=MAX_COMMIT_PAGES, author=gh.username)
         for commit in commits:
             author = (commit.get("commit") or {}).get("author") or {}
@@ -200,21 +258,14 @@ query($login: String!, $from: DateTime!, $to: DateTime!) {
 
 
 def contribution_day_rows(gh, since: date, today: date):
-    """One row per day, in years of at most 365 days: the most one query may span."""
-    start = since
-    while start <= today:
-        end = min(start + timedelta(days=364), today)
-        data = gh.graphql(
-            CALENDAR_QUERY,
-            login=gh.username,
-            **{"from": f"{start}T00:00:00Z", "to": f"{end}T23:59:59Z"},
-        )
+    """One row per day: everything you did on GitHub, in any repository, private work as a count."""
+    for start, end in _years(since, today):
+        data = gh.graphql(CALENDAR_QUERY, login=gh.username, **_window(start, end))
         calendar = data["user"]["contributionsCollection"]["contributionCalendar"]
         for week in calendar["weeks"]:
             for day in week["contributionDays"]:
                 yield {"contribution_date": date.fromisoformat(day["date"]),
                        "contributions": day["contributionCount"], "origin": gh.origin}
-        start = end + timedelta(days=1)
 
 
 def calendar_start(gh, today: date) -> date:

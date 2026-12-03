@@ -67,8 +67,14 @@ def _client():
 
 
 @lru_cache(maxsize=1)
+def _since() -> date:
+    return github.calendar_start(_client(), date.today())
+
+
+@lru_cache(maxsize=1)
 def _repositories() -> list[dict]:
-    return github.own_repositories(_client())
+    # Your own and those you contributed to, from the same years as the calendar.
+    return github.repositories(_client(), _since(), date.today())
 
 
 def _resource(table: str, rows, write_disposition: str, primary_key):
@@ -104,8 +110,7 @@ def github_source():
                   "replace", ["repository_id", "language"]),
         _resource("commits", lambda: github.commit_rows(_client(), _repositories()),
                   "replace" if sample else "merge", "sha"),
-        _resource("contribution_days", lambda: github.contribution_day_rows(
-                         _client(), github.calendar_start(_client(), today), today),
+        _resource("contribution_days", lambda: github.contribution_day_rows(_client(), _since(), today),
                   "replace", "contribution_date"),
     ]
 

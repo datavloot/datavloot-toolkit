@@ -52,7 +52,19 @@ and runs the pipeline once on the sample. Open **Dashboards → portfolio** in t
    everything every morning at 07:00.
 
 The first run takes a few minutes for someone with many repositories. It covers your 100 most
-recently pushed repositories, and up to 2,000 of your commits in each.
+recently pushed repositories, every repository you contributed commits or pull requests to (as in
+"Contributed to" on your profile, also those of other people and organisations), and up to 2,000
+of your commits in each.
+
+**Work in an organisation's repositories:**
+- **Public ones** come along with any token.
+- **Private ones** need a token that may read them. A fine-grained token belongs to one owner, you
+  or one organisation, so make it under that organisation (**Resource owner** in step 1, if the
+  organisation allows fine-grained tokens). Alternatively, a classic token with the `repo` scope
+  reads everything you can, but it could also write: keep it safe.
+- **Without access**, that work still counts in your contribution calendar, as a number per day.
+- **Commits are found by e-mail address.** Ones made with an address that is not on your GitHub
+  account (Settings → Emails) are not found.
 
 **Before you show it to anyone:** the dashboard leaves private repositories out unless you switch
 them on, and the contribution calendar counts private work without saying what it was. The

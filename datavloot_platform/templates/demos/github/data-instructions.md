@@ -19,8 +19,10 @@ written is covered below, under "Development and production".
   only the rows matching `source.profile`.
 - **History**: `commits` merges on sha, so commits stay when a repository is deleted or renamed;
   everything else is replaced on every run (daily, `github_refresh_daily`).
-- **Scope**: the 100 most recently pushed repositories the user owns, up to 2,000 commits each
-  (`MAX_COMMIT_PAGES`); forks are listed but their languages and commits are left out.
+- **Scope**: the 100 most recently pushed repositories the user owns, plus every repository GitHub
+  lists as contributed to (commits or pull requests, `github.repositories`), up to 2,000 commits
+  each (`MAX_COMMIT_PAGES`); `dim_repository.is_own` tells them apart. Forks are listed but their
+  languages and commits are left out. Repositories the token cannot read are skipped.
 - **Warehouse**: DuckLake in `lake/` (SQLite catalog, Parquet files), attached as `github`
 - **Orchestration**: Dagster via `github_platform/`. Dagster is the only production writer (`prod`
   target, `github_*` schemas); dbt by hand builds `dev_*` (see "Development and production" below)

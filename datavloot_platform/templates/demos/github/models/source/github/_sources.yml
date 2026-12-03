@@ -24,7 +24,7 @@ sources:
                     values: ['sample', 'github']
 
       - name: repositories
-        description: "Your own repositories (up to 100, most recently pushed first), forks included; replaced on every run."
+        description: "Your own repositories (up to 100, most recently pushed first, forks included) and those you contributed commits or pull requests to; replaced on every run."
         columns:
           - name: repository_id
             data_tests:
@@ -35,7 +35,7 @@ sources:
         description: "Bytes of code per language per repository, as GitHub counts them; forks left out."
 
       - name: commits
-        description: "Your commits to your own repositories, merged on sha, so commits stay when a repository goes."
+        description: "Your commits in those repositories, merged on sha, so commits stay when a repository goes."
         columns:
           - name: sha
             data_tests:

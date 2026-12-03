@@ -63,7 +63,7 @@ def test_pages_follow_the_link_header_and_skip_empty_repositories(platform):
 def test_forks_are_listed_but_their_code_is_not_counted(platform):
     github, sample = platform
     gh = sample.SampleGitHub()
-    repos = github.own_repositories(gh)
+    repos = github.repositories(gh, date.today() - timedelta(days=1000), date.today())
     forks = {r["id"] for r in repos if r["fork"]}
     assert forks, "the sample should show a fork"
     assert forks <= {r["repository_id"] for r in github.repository_rows(gh, repos)}
@@ -84,7 +84,10 @@ def test_the_calendar_has_every_day_once(platform):
 def test_the_sample_is_the_same_every_run(platform):
     github, sample = platform
     now = datetime(2026, 11, 27, 12, tzinfo=timezone.utc)
-    rows = lambda: list(github.commit_rows(sample.SampleGitHub(now), github.own_repositories(sample.SampleGitHub(now))))  # noqa: E731
+    def rows():
+        gh = sample.SampleGitHub(now)
+        return list(github.commit_rows(gh, github.repositories(gh, now.date() - timedelta(days=1000), now.date())))
+
     first = rows()
     assert first == rows()
     assert max(r["authored_at"] for r in first) <= now
@@ -95,7 +98,8 @@ def test_every_row_has_exactly_the_declared_columns(platform):
     """assets.py creates each table from github.TABLES, also an empty one; a column missing there would be dropped."""
     github, sample = platform
     gh = sample.SampleGitHub()
-    repos, today = github.own_repositories(gh), date.today()
+    today = date.today()
+    repos = github.repositories(gh, today - timedelta(days=1000), today)
     tables = {
         "profile": github.profile_rows(gh), "repositories": github.repository_rows(gh, repos),
         "repository_languages": github.language_rows(gh, repos), "commits": github.commit_rows(gh, repos),
@@ -104,3 +108,43 @@ def test_every_row_has_exactly_the_declared_columns(platform):
     assert set(tables) == set(github.TABLES)
     for table, rows in tables.items():
         assert set(next(iter(rows))) == set(github.TABLES[table]), table
+
+
+def test_contributed_repositories_count_too(platform):
+    """Work in someone else's or an organisation's repository is part of the portfolio."""
+    github, sample = platform
+    gh = sample.SampleGitHub()
+    today = date.today()
+    repos = github.repositories(gh, today - timedelta(days=1000), today)
+    rows = {r["full_name"]: r for r in github.repository_rows(gh, repos)}
+    assert rows["open-data-nl/tide-gauges"]["is_own"] is False
+    assert rows[f"{sample.USERNAME}/tide-tables"]["is_own"] is True
+    theirs = rows["open-data-nl/tide-gauges"]["repository_id"]
+    assert any(c["repository_id"] == theirs for c in github.commit_rows(gh, repos))
+
+
+def test_a_repository_the_token_cannot_read_is_skipped(platform):
+    """GitHub names a private organisation repository the token may not read; the run goes on without it."""
+    github, _ = platform
+    API = github.API_URL
+    own = {"id": 1, "name": "mine", "full_name": "me/mine", "owner": {"login": "me"}, "fork": False}
+    answers = {
+        f"{API}/user/repos": _Response([own]),
+        f"{API}/repos/org/secret": _Response({"message": "Not Found"}, 404),
+        f"{API}/repos/org/secret/commits": _Response({"message": "Not Found"}, 404),
+    }
+
+    class Http:
+        def get(self, url, params=None, headers=None):
+            return answers[url]
+
+        def post(self, url, json=None, headers=None):
+            return _Response({"data": {"user": {"contributionsCollection": {
+                "commitContributionsByRepository": [{"repository": {"nameWithOwner": "org/secret"}}],
+                "pullRequestContributionsByRepository": [],
+            }}}})
+
+    gh = github.GitHub(Http(), "me", "tok")
+    today = date.today()
+    assert [r["full_name"] for r in github.repositories(gh, today - timedelta(days=10), today)] == ["me/mine"]
+    assert list(gh.pages("/repos/org/secret/commits")) == []

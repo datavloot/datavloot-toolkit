@@ -74,7 +74,7 @@ models:
         description: "True if the hour falls between 09:00 and 17:59."
 
   - name: dim_repository
-    description: "One row per repository of yours, forks included."
+    description: "One row per repository: your own (forks included) and those you contributed commits or pull requests to."
     columns:
       - name: repository_key
         description: "Surrogate key; MD5 hash of repository_id."
@@ -85,6 +85,12 @@ models:
         description: "GitHub's numeric repository ID; stays the same through a rename."
       - name: full_name
         description: "owner/name."
+      - name: owner_login
+        description: "The user or organisation the repository belongs to."
+      - name: is_own
+        description: "True for your own repositories; false for one you contributed to."
+        data_tests:
+          - not_null
       - name: primary_language
         description: "The language GitHub shows for the repository."
       - name: topics
@@ -101,7 +107,7 @@ models:
       meta:
         surrogate_key:
           columns: [repository_id]
-        columns: [repository_id, full_name, repository_name, description, primary_language, topics,
+        columns: [repository_id, full_name, repository_name, owner_login, is_own, description, primary_language, topics,
                   is_fork, is_private, is_archived, stars, forks, homepage, html_url, created_at, pushed_at]
 
   - name: dim_language

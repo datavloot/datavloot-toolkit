@@ -61,15 +61,24 @@ def _(con, lake_built):
         FROM github_business.fct_commit f
         LEFT JOIN github_business.dim_repository r USING (repository_key)
     """).df()
+    # Each repository's languages weighted by your commits in it, so a large project
+    # you made two commits to does not outweigh your own work. The commits are taken
+    # with the private switch below in mind (cell further down).
     languages = con.sql("""
-        SELECT l.language, l.area, sum(f.bytes) AS bytes
+        WITH yours AS (
+            SELECT repository_key, count(*) AS commits
+            FROM github_business.fct_commit GROUP BY ALL
+        )
+        SELECT l.language, l.area, r.is_private,
+               f.share_of_repository * coalesce(y.commits, 0) AS weight
         FROM github_business.fct_repository_language f
         JOIN github_business.dim_language l USING (language_key)
-        GROUP BY ALL
+        JOIN github_business.dim_repository r USING (repository_key)
+        LEFT JOIN yours y USING (repository_key)
     """).df()
     repositories = con.sql("""
-        SELECT r.repository_name, r.description, r.primary_language, r.stars, r.is_private, r.is_fork,
-               r.pushed_at, count(f.fct_commit_key) AS commits
+        SELECT r.repository_name, r.full_name, r.is_own, r.description, r.primary_language, r.stars,
+               r.is_private, r.is_fork, r.pushed_at, count(f.fct_commit_key) AS commits
         FROM github_business.dim_repository r
         LEFT JOIN github_business.fct_commit f USING (repository_key)
         GROUP BY ALL
@@ -93,12 +102,13 @@ def _(mo, profile):
 
 
 @app.cell
-def _(commits, pd, repositories, show_private):
+def _(commits, languages, pd, repositories, show_private):
     # Private repositories stay out unless switched on: this page is meant to be shown.
     shown_commits = commits if show_private.value else commits[~commits["is_private"].fillna(False).astype(bool)]
     shown_repos = repositories if show_private.value else repositories[~repositories["is_private"].astype(bool)]
+    shown_languages = languages if show_private.value else languages[~languages["is_private"].astype(bool)]
     year_ago = pd.Timestamp.now().normalize() - pd.to_timedelta(364, unit="D")
-    return shown_commits, shown_repos, year_ago
+    return shown_commits, shown_languages, shown_repos, year_ago
 
 
 @app.cell
@@ -112,8 +122,11 @@ def _(days, mo, pd, shown_commits, shown_repos, year_ago):
             mo.stat(f"{int(_year['contributions'].sum()):,}", label="Contributions, last 12 months"),
             mo.stat(f"{int(_active.sum())}", label="Active days, last 12 months"),
             mo.stat(f"{_streak} days", label="Longest streak"),
-            mo.stat(f"{len(shown_commits):,}", label="Commits in own repositories"),
-            mo.stat(f"{len(shown_repos[~shown_repos['is_fork'].astype(bool)])}", label="Repositories"),
+            mo.stat(f"{len(shown_commits):,}", label="Commits"),
+            mo.stat(f"{int((shown_repos['is_own'] & ~shown_repos['is_fork'].astype(bool)).sum())}",
+                    label="Own repositories"),
+            mo.stat(f"{int((~shown_repos['is_own'] & (shown_repos['commits'] > 0)).sum())}",
+                    label="Contributed to"),
         ],
         widths="equal",
         gap=1,
@@ -148,17 +161,19 @@ def _(GREENS, alt, days, mo, pd, year_ago):
 
 
 @app.cell
-def _(BLUE, alt, languages, mo):
-    _areas = languages.groupby("area", as_index=False)["bytes"].sum()
-    _areas["share"] = _areas["bytes"] / _areas["bytes"].sum()
-    _top = languages.nlargest(10, "bytes").assign(share=lambda t: t["bytes"] / languages["bytes"].sum())
+def _(BLUE, alt, mo, shown_languages):
+    _total = shown_languages["weight"].sum() or 1
+    _areas = shown_languages.groupby("area", as_index=False)["weight"].sum()
+    _areas["share"] = _areas["weight"] / _total
+    _top = (shown_languages.groupby("language", as_index=False)["weight"].sum()
+            .nlargest(10, "weight").assign(share=lambda t: t["weight"] / _total))
 
     def _bars(frame, field, title):
         return (
             alt.Chart(frame)
             .mark_bar(color=BLUE, cornerRadiusEnd=3, size=16)
             .encode(
-                x=alt.X("share:Q", title="Share of code", axis=alt.Axis(format="%")),
+                x=alt.X("share:Q", title="Share of your work", axis=alt.Axis(format="%")),
                 y=alt.Y(f"{field}:N", title=None, sort="-x"),
                 tooltip=[alt.Tooltip(f"{field}:N", title=title), alt.Tooltip("share:Q", format=".1%")],
             )
@@ -203,10 +218,11 @@ def _(GREENS, alt, mo, shown_commits):
 @app.cell
 def _(mo, shown_repos):
     _table = (
-        shown_repos[~shown_repos["is_fork"].astype(bool)]
+        shown_repos[~shown_repos["is_fork"].astype(bool) & (shown_repos["is_own"] | (shown_repos["commits"] > 0))]
         .sort_values(["commits", "stars"], ascending=False)
         .head(12)
-        .assign(pushed_at=lambda t: t["pushed_at"].dt.strftime("%Y-%m-%d"))
+        .assign(pushed_at=lambda t: t["pushed_at"].dt.strftime("%Y-%m-%d"),
+                repository_name=lambda t: t["repository_name"].where(t["is_own"], t["full_name"]))
         [["repository_name", "description", "primary_language", "commits", "stars", "pushed_at"]]
         .rename(columns={"repository_name": "Repository", "description": "About", "primary_language": "Language",
                          "commits": "Commits", "stars": "Stars", "pushed_at": "Last push"})

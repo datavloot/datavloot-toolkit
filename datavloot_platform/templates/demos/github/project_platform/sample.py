@@ -31,6 +31,9 @@ REPOSITORIES = [
      ["dbt", "duckdb", "analytics-engineering"], 128, 420, 0, 7),
     ("advent-of-code", "Puzzles, every December", {"Rust": 0.85, "Python": 0.15}, ["advent-of-code"], 2, 900, 0, 0),
     ("terraform-homelab", "My homelab as code", {"HCL": 0.85, "Shell": 0.15}, ["terraform", "homelab"], 11, 300, 60, 2),
+    # Someone else's: an organisation's open-source project this developer contributes to.
+    ("open-data-nl/tide-gauges", "Open Dutch tide gauge readings as Parquet, updated hourly",
+     {"Python": 0.7, "SQL": 0.2, "Dockerfile": 0.1}, ["open-data", "parquet"], 312, 600, 0, 4),
 ]
 
 MESSAGES = [
@@ -56,10 +59,12 @@ class SampleGitHub:
         start = self._now - timedelta(days=int(365 * YEARS))
         self._repos, self._languages, self._commits = [], {}, {}
         for i, (name, description, languages, topics, stars, begin, end, _) in enumerate(REPOSITORIES):
-            full = f"{USERNAME}/{name}"
+            full = name if "/" in name else f"{USERNAME}/{name}"
+            owner, name = full.split("/")
             created = self._now - timedelta(days=begin, hours=rnd.randint(0, 23))
             self._repos.append({
-                "id": 9000 + i, "name": name, "full_name": full, "description": description,
+                "id": 9000 + i, "name": name, "full_name": full, "owner": {"login": owner},
+                "description": description,
                 "language": max(languages, key=languages.get), "topics": topics, "fork": False,
                 "private": name in ("dotfiles", "terraform-homelab"), "archived": name == "recipe-scaler",
                 "stargazers_count": stars, "forks_count": stars // 8, "homepage": None,
@@ -70,7 +75,7 @@ class SampleGitHub:
             self._commits[full] = []
         # One fork: shown as a repository, left out of languages and commits.
         self._repos.append({
-            "id": 9100, "name": "dbt-utils", "full_name": f"{USERNAME}/dbt-utils",
+            "id": 9100, "name": "dbt-utils", "full_name": f"{USERNAME}/dbt-utils", "owner": {"login": USERNAME},
             "description": "Fork to fix a macro", "language": "Python", "topics": [], "fork": True,
             "private": False, "archived": False, "stargazers_count": 0, "forks_count": 0, "homepage": None,
             "html_url": f"https://github.com/{USERNAME}/dbt-utils",
@@ -98,7 +103,7 @@ class SampleGitHub:
             busy = 0 if mood < 0.18 else (2.2 if mood > 0.9 else 1.0)
             active = [
                 (full, w) for (name, _, _, _, _, begin, end, w), full
-                in zip(REPOSITORIES, [f"{USERNAME}/{r[0]}" for r in REPOSITORIES])
+                in zip(REPOSITORIES, [r[0] if "/" in r[0] else f"{USERNAME}/{r[0]}" for r in REPOSITORIES])
                 if (self._now - timedelta(days=begin)) <= day <= (self._now - timedelta(days=end))
             ]
             if december:
@@ -132,18 +137,20 @@ class SampleGitHub:
 
     # --- The calls github.py makes ----------------------------------------------
 
-    def get(self, path: str, **params):
+    def get(self, path: str, missing_ok: bool = False, **params):
         if path == f"/users/{USERNAME}":
             return {"login": USERNAME, "name": "Sample Dev", "bio": "Data engineer. Likes tides, bikes and DuckDB.",
                     "company": None, "location": "Rotterdam", "public_repos": 7, "followers": 23,
                     "created_at": self._iso(self._now - timedelta(days=int(365 * YEARS) + 30))}
         if path.startswith("/repos/") and path.endswith("/languages"):
             return self._languages[path[len("/repos/"):-len("/languages")]]
+        if path.startswith("/repos/"):
+            return next((r for r in self._repos if r["full_name"] == path[len("/repos/"):]), None)
         raise KeyError(path)
 
     def pages(self, path: str, max_pages: int | None = None, **params):
         if path == "/user/repos":
-            yield from self._repos
+            yield from (r for r in self._repos if r["owner"]["login"] == USERNAME)
         elif path.startswith("/repos/") and path.endswith("/commits"):
             yield from self._commits.get(path[len("/repos/"):-len("/commits")], [])
         else:
@@ -152,6 +159,14 @@ class SampleGitHub:
     def graphql(self, query: str, **variables) -> dict:
         first = date.fromisoformat(variables["from"][:10])
         last = date.fromisoformat(variables["to"][:10])
+        if "commitContributionsByRepository" in query:
+            touched = sorted({full for full, commits in self._commits.items()
+                              if any(first.isoformat() <= c["commit"]["author"]["date"][:10] <= last.isoformat()
+                                     for c in commits)})
+            return {"user": {"contributionsCollection": {
+                "commitContributionsByRepository": [{"repository": {"nameWithOwner": f}} for f in touched],
+                "pullRequestContributionsByRepository": [],
+            }}}
         days = [{"date": d.isoformat(), "contributionCount": n} for d, n in sorted(self._calendar.items())
                 if first <= d <= last]
         return {"user": {"contributionsCollection": {"contributionCalendar": {

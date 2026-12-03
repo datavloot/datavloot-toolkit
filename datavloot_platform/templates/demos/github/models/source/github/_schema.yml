@@ -9,7 +9,7 @@ models:
     description: "The account the data comes from: the sample, or your own."
 
   - name: stg_github__repositories
-    description: "Your own repositories."
+    description: "Your own repositories and those you contributed to."
     columns:
       - name: repository_id
         data_tests:
@@ -27,7 +27,7 @@ models:
           - not_null
 
   - name: stg_github__commits
-    description: "Your commits to your own repositories."
+    description: "Your commits, in your own repositories and in those you contributed to."
     columns:
       - name: sha
         data_tests:

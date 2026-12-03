@@ -11,8 +11,8 @@ models:
 
   - name: fct_commit
     description: >
-      One row per commit you wrote in your own repositories. Day and minute are in your own time
-      zone (var github_timezone).
+      One row per commit you wrote, in your own repositories and in those you contributed to. Day and
+      minute are in your own time zone (var github_timezone).
     columns:
       - name: fct_commit_key
         description: "Surrogate key; MD5 hash of sha."
