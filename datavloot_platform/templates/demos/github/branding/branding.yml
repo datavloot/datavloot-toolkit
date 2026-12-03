@@ -3,8 +3,9 @@
 # name: shown at the top left of the Crows Nest and in the browser tab. Optimist
 #   is datavloot on a laptop; change it to Falcon on a VM, or to your
 #   organisation's own name.
-# colors: this demo dresses the Crows Nest like a code host: a dark sidebar,
-#   blue links and buttons, and the green of a contribution graph.
+# colors: this demo dresses the Crows Nest like a code host in its light theme:
+#   blue links and buttons, and the coral that marks a selected tab. Green is
+#   left to the contribution graph in the dashboard.
 # A logo.svg or logo.png next to this file replaces the mark and the name in
 # the sidebar.
 name: Optimist
@@ -13,4 +14,4 @@ colors:
   text: "#1f2328"        # text; muted text is derived from it
   background: "#f6f8fa"  # page background; hover and borders are derived from it
   sidebar: "#24292f"     # the sidebar
-  highlight: "#2da44e"   # the active tab's marker, focus rings, notes
+  highlight: "#fd8c73"   # the active tab's marker, focus rings, notes
