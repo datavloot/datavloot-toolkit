@@ -11,7 +11,7 @@ When working on any of these components, verify against the standards below.
 |---|---|
 | [dbt-datavloot-optimist](https://github.com/datavloot/dbt-datavloot-optimist) (own repository) | The `optimist` dbt package: macros and the modelling conventions. New projects pin it through `DBT_PACKAGE_VERSION` in `datavloot_platform/cli.py`. |
 | `datavloot_platform/templates/scaffold/` | New-project template, served by `datavloot new`. Mirrors the structure a real project should have. |
-| `datavloot_platform/templates/demos/noaa/` | The bundled worked example, served by `datavloot demo`. An overlay on the scaffold: its own files, plus a `demo.yml` with its title and the scaffold files it removes. The other demos are repositories of their own, listed in `DEMO_REPOSITORIES` in `cli.py`. |
+| `datavloot_platform/templates/demo/` | NOAA worked example, served by `datavloot demo`. Demonstrates AIS + weather ingestion with Dagster + dlt. The other demos are repositories of their own, listed in `DEMO_REPOSITORIES` in `cli.py`. |
 | `datavloot_platform/` | Dagster platform for the toolkit itself. Contains toolkit assets + commented dlt pattern. |
 
 ---
@@ -21,8 +21,8 @@ When working on any of these components, verify against the standards below.
 `datavloot_platform/` is a **template**. Example project assets (like NOAA ingestion) must not be
 added to it — that would imply they are building blocks rather than examples.
 
-Each example project (e.g. `datavloot_platform/templates/demos/noaa/`) has its own Dagster layer inside its own
-directory, in `project_platform/`, which `datavloot demo` renames to `<name>_platform/`. The root `datavloot_platform/` stays clean.
+Each example project (e.g. `datavloot_platform/templates/demo/`) has its own `<project>_platform/` Dagster layer inside its own
+directory. The root `datavloot_platform/` stays clean.
 
 ---
 
@@ -33,7 +33,7 @@ captain/crew model, pre-departure questions, workflow steps 1–7, modelling con
 conventions, file map, and when to pause. It ships with the package and becomes available at
 `dbt_packages/optimist/data-instructions.md` after `dbt deps`.
 
-**Consuming project data-instructions.md files** (inside `datavloot_platform/templates/scaffold/` and `datavloot_platform/templates/demos/<name>/`) contain only:
+**Consuming project data-instructions.md files** (inside `datavloot_platform/templates/scaffold/` and `datavloot_platform/templates/demo/`) contain only:
 - Project name and one-line description
 - A reference to `dbt_packages/optimist/data-instructions.md`
 - A "Project context" section with project-specific details (sources, warehouse, orchestration)
@@ -49,7 +49,7 @@ It is not the right place for project-level or modelling guidance.
 ## 4. Checklist for adding or changing a convention
 
 - [ ] Update `data-instructions.md` in the dbt package's repository, release it, and bump `DBT_PACKAGE_VERSION` here
-- [ ] Verify `datavloot_platform/templates/scaffold/data-instructions.md` and each `datavloot_platform/templates/demos/<name>/data-instructions.md` still correctly reference the package doc (no duplication crept in)
+- [ ] Verify `datavloot_platform/templates/scaffold/data-instructions.md` and `datavloot_platform/templates/demo/data-instructions.md` still correctly reference the package doc (no duplication crept in)
 - [ ] If the convention affects macro behaviour, update the package's `docs/` as well
 
 ---
