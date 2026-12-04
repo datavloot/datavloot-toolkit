@@ -49,7 +49,7 @@ The captain will tell you which of these applies:
   `DBT_PACKAGE_VERSION` in `datavloot_platform/cli.py` and running the smoke tier
   (`pytest -m slow`), which installs that release.
 - **Editing project templates** — `datavloot_platform/templates/scaffold/` and `demo/`, kept in
-  step. That includes the blank `_sources.yml`/`_schema.yml` in `models/source/`, and the
+  step. The other demos are repositories of their own (`DEMO_REPOSITORIES` in `cli.py`). That includes the blank `_sources.yml`/`_schema.yml` in `models/source/`, and the
   dimension/fact/dataset config templates in `models/business/`: business-layer models are
   entirely project-owned.
 - **Editing `dim_date`/`dim_time`** — the macros are in the dbt package. A change there needs the

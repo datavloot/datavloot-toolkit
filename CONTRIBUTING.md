@@ -121,6 +121,7 @@ Read `developer-instructions.md` for the repo layout and `toolkit-developer-stan
 
 - Modelling or workflow conventions are changed in one place only: `data-instructions.md` in the dbt package's repository. The `data-instructions.md` files inside the two templates reference it (`dbt_packages/optimist/data-instructions.md`) and must not grow copies of it.
 - The scaffold template (`datavloot_platform/templates/scaffold/`) and the demo (`datavloot_platform/templates/demo/`) are kept in step. A change to the scaffold's structure almost always needs the same change in the demo.
+- The other demos live in repositories of their own, each a complete project with its own lock file, CI and tags. `datavloot demo --<name>` installs the latest tag of the repository `DEMO_REPOSITORIES` in `datavloot_platform/cli.py` names for it; a scaffold change reaches them only when their maintainer makes it there.
 - `datavloot_platform/` at the root is a template for consuming projects. Example-specific assets (the NOAA ingestion, for instance) belong inside the example's own directory under `templates/`, never at the root.
 - Dependency bounds in `pyproject.toml` follow the policy written in the comments there: cap 1.x packages below the next major, 0.x packages below the next minor, and keep the dagster core and companion series in lockstep. Do not widen a bound without saying why in the pull request.
 

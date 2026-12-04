@@ -9,6 +9,7 @@ import ast
 import importlib.metadata
 import pathlib
 import re
+import sys
 import types
 
 import pytest
@@ -490,3 +491,121 @@ def test_a_package_gets_one_dagster_group(scaffold: pathlib.Path, where: str, pr
 
     assert translator.get_group_name(elementary) == "elementary"
     assert translator.get_group_name(own) == "business"
+
+
+# --- Choosing a demo -------------------------------------------------------------
+
+
+def _run_noaa(monkeypatch, tmp_path: pathlib.Path, *argv: str) -> None:
+    monkeypatch.setattr(cli, "_preinstall_extensions", lambda dest: None)
+    monkeypatch.setenv("DATAVLOOT_INSTALLER", "1")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["datavloot", "demo", *argv])
+    cli.main()
+
+
+@pytest.mark.parametrize("argv", [(), ("--noaa",)])
+def test_noaa_is_the_demo_and_stays_where_it_always_was(monkeypatch, tmp_path: pathlib.Path, argv):
+    """The installers re-run `datavloot demo` and look for the demo in optimist-demo."""
+    _run_noaa(monkeypatch, tmp_path, *argv)
+    assert (tmp_path / "optimist-demo" / "noaa_platform" / "assets.py").is_file()
+
+
+def test_the_list_shows_every_demo(monkeypatch, tmp_path: pathlib.Path, capsys):
+    _run_noaa(monkeypatch, tmp_path, "--list")
+    out = capsys.readouterr().out
+    for name in ("noaa", *cli.DEMO_REPOSITORIES):
+        assert f"--{name} " in out, name
+
+
+@pytest.mark.parametrize("name", ["noaa", *cli.DEMO_REPOSITORIES])
+def test_every_demo_is_offered_where_people_choose_one(repo_root: pathlib.Path, name: str):
+    """A new demo is only found if the README and the installers name it."""
+    readme = (repo_root / "README.md").read_text(encoding="utf-8")
+    assert f"datavloot demo --{name}" in readme, f"README.md does not list --{name}"
+    for script in ("install-demo.ps1", "install-demo.sh"):
+        text = (repo_root / "installers" / script).read_text(encoding="utf-8")
+        line = next(l for l in text.splitlines() if "is not the name of a demo:" in l)
+        assert name in line, f"{script} does not name {name} among the demos"
+
+
+# --- Demos in repositories of their own -------------------------------------------
+
+
+def test_repository_demos_are_datavloot_ones_with_names_of_their_own():
+    """The mapping is what --<name> installs without asking: only datavloot's repositories."""
+    from datavloot_platform import remote
+
+    for name, demo in cli.DEMO_REPOSITORIES.items():
+        assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name), name
+        assert name not in ("noaa", "list", "from"), name
+        assert cli._is_trusted(remote.parse_source(demo.url)), demo.url
+
+
+@pytest.fixture
+def installs(monkeypatch, tmp_path: pathlib.Path):
+    """Records what `datavloot demo` would install, instead of downloading it."""
+    from datavloot_platform import remote
+
+    calls = []
+    monkeypatch.setattr(remote, "install", lambda dest, url, **kw: calls.append((dest, url, kw)))
+    monkeypatch.delenv("DATAVLOOT_INSTALLER", raising=False)
+    monkeypatch.chdir(tmp_path)
+    return calls
+
+
+def _demo_cli(monkeypatch, *argv: str) -> None:
+    monkeypatch.setattr(sys, "argv", ["datavloot", "demo", *argv])
+    cli.main()
+
+
+@pytest.mark.parametrize("name", cli.DEMO_REPOSITORIES)
+def test_a_named_demo_is_installed_from_its_repository_without_asking(
+    monkeypatch, tmp_path: pathlib.Path, installs, name: str
+):
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("asked: " + prompt))
+    _demo_cli(monkeypatch, f"--{name}")
+    [(dest, url, kw)] = installs
+    assert dest == tmp_path / name and url == cli.DEMO_REPOSITORIES[name].url
+    # No .env questions: a demo runs on its sample until someone connects.
+    assert kw == {"fill_settings": False, "prepare_project": True}
+
+
+def test_the_installers_prepare_a_repository_demo_themselves(monkeypatch, installs):
+    monkeypatch.setenv("DATAVLOOT_INSTALLER", "1")
+    _demo_cli(monkeypatch, "--spotify")
+    assert installs[0][2]["prepare_project"] is False
+
+
+@pytest.mark.parametrize("answer, installed", [("y", True), ("", False), ("no", False)])
+def test_someone_elses_demo_is_installed_only_when_confirmed(
+    monkeypatch, tmp_path: pathlib.Path, installs, capsys, answer: str, installed: bool
+):
+    from datavloot_platform import remote
+
+    monkeypatch.setattr(remote, "_interactive", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: answer)
+    if installed:
+        _demo_cli(monkeypatch, "--from", "https://github.com/someone/weather-demo")
+    else:
+        with pytest.raises(SystemExit, match="Nothing was installed"):
+            _demo_cli(monkeypatch, "--from", "https://github.com/someone/weather-demo")
+    assert "not a datavloot repository" in capsys.readouterr().out
+    assert [(d, u) for d, u, _ in installs] == (
+        [(tmp_path / "weather-demo", "https://github.com/someone/weather-demo")] if installed else []
+    )
+
+
+def test_someone_elses_demo_is_not_installed_without_a_terminal_to_ask_in(monkeypatch, installs):
+    from datavloot_platform import remote
+
+    monkeypatch.setattr(remote, "_interactive", lambda: False)
+    with pytest.raises(SystemExit, match="no terminal"):
+        _demo_cli(monkeypatch, "--from", "https://gitlab.com/someone/demo")
+    assert installs == []
+
+
+def test_a_datavloot_repository_needs_no_confirmation(monkeypatch, tmp_path: pathlib.Path, installs):
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("asked: " + prompt))
+    _demo_cli(monkeypatch, "--from", "https://github.com/datavloot/pophouse-demo", "here")
+    assert installs[0][0] == tmp_path / "here"
