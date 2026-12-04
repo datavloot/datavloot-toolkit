@@ -48,18 +48,18 @@ five users. That is plenty for yourself, but it is why this cannot be a ready-ma
    It asks for the Client ID, opens Spotify's login in the browser and saves a refresh token in
    `.env`. That file stays on your machine and git ignores it.
 5. In the Crows Nest, **Pipelines → Materialize all**. Then restart Datavloot
-   (`uv run datavloot start`): from then on the `spotify_plays_every_30_minutes` schedule collects
+   (`uv run datavloot start`): from then on the `spotify_plays_every_2_hours` schedule collects
    your plays, and `spotify_sync_daily` refreshes the rest every morning at 07:15.
 
 **Spotify only hands out your last 50 plays.** Your history in this project starts on the day you
-connect and grows while Datavloot runs, every 30 minutes. Your top 50 tracks and artists, Liked Songs,
-playlists and followed artists are there from the first run.
+connect and grows while Datavloot runs, every 2 hours: no one plays more than 50 tracks in that
+time. Your top 50 tracks and artists, Liked Songs, playlists and followed artists are there from
+the first run. For years of history, Spotify's privacy page lets you request your *Extended
+streaming history* export. Loading it is a good next step to build with your AI assistant.
 
-**Spotify limits how often an app may call it.** That is why only the plays are collected every 30
-minutes. When the limit is hit anyway, Spotify can ask the app to wait for hours: runs then fail
-with a message saying how long, and the schedules pick up again by themselves. For years of history, Spotify's
-privacy page lets you request your *Extended streaming history* export. Loading it is a good next
-step to build with your AI assistant.
+**Spotify limits how often an app may call it.** That is why the plays are collected on their own
+and the rest once a day. When the limit is hit anyway, Spotify can ask the app to wait for hours:
+runs then fail with a message saying how long, and the schedules pick up again by themselves.
 
 To go back to the sample, remove `SPOTIFY_REFRESH_TOKEN` from `.env` and run the pipeline again. To
 disconnect for good, also remove the app under **Apps** in your Spotify account settings.
