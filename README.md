@@ -98,6 +98,18 @@ What each line does:
 
 The first run downloads the demo's AIS data (41 MB) and builds the models. Follow it in the Pipelines panel.
 
+#### Other demos
+
+`datavloot demo` gives the NOAA demo. Add a flag for another one; `datavloot demo --list` shows them all:
+
+| Command | Folder | What it shows |
+|---|---|---|
+| `datavloot demo --noaa` (the default) | `optimist-demo` | NOAA vessel traffic around Guam, with marine weather |
+
+The other steps are the same, with that folder after `cd`. The one-line installers take the demo from
+`DATAVLOOT_DEMO`, for example `$env:DATAVLOOT_DEMO = '<name>'` before the PowerShell one-liner, or
+`curl ... | DATAVLOOT_DEMO=<name> bash`.
+
 ### A new, empty project
 
 With your project's name (letters, digits, `-` and `_`) in place of `my-project`:

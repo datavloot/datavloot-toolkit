@@ -537,3 +537,15 @@ def test_every_demo_has_its_flag(monkeypatch, tmp_path: pathlib.Path, capsys, na
     _run_demo(monkeypatch, tmp_path, "here", f"--{name}")
     assert (tmp_path / "here" / f"{name}_platform" / "definitions.py").is_file()
     assert not (tmp_path / "here" / cli._DEMO_MANIFEST).exists(), "demo.yml was copied into the project"
+
+
+@pytest.mark.parametrize("name", cli._demos())
+def test_every_demo_is_offered_where_people_choose_one(repo_root: pathlib.Path, name: str):
+    """A new demo is only found if the README and the installers name it."""
+    readme = (repo_root / "README.md").read_text(encoding="utf-8")
+    assert f"datavloot demo --{name}" in readme, f"README.md does not list --{name}"
+    for script in ("install-demo.ps1", "install-demo.sh"):
+        text = (repo_root / "installers" / script).read_text(encoding="utf-8")
+        assert f"DATAVLOOT_DEMO='$demo' is not the name of a demo:" in text
+        line = next(l for l in text.splitlines() if "is not the name of a demo:" in l)
+        assert name in line, f"{script} does not name {name} among the demos"
