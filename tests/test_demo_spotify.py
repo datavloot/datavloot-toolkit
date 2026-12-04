@@ -29,8 +29,8 @@ def platform(tmp_path, monkeypatch):
 
 
 class _Response:
-    def __init__(self, body, status=200):
-        self._body, self.status_code = body, status
+    def __init__(self, body, status=200, headers=None):
+        self._body, self.status_code, self.headers = body, status, headers or {}
 
     def json(self):
         return self._body
@@ -50,9 +50,12 @@ class _Http:
         self.calls.append(("POST", data["grant_type"]))
         return _Response(self.tokens.pop(0))
 
-    def get(self, url, params=None, headers=None):
+    def get(self, url, params=None, headers=None, timeout=None):
         self.calls.append(("GET", url, params))
-        return _Response(self.pages[url])
+        answer = self.pages[url]
+        if isinstance(answer, list):  # answers in turn, for retries
+            answer = answer.pop(0)
+        return answer if isinstance(answer, _Response) else _Response(answer)
 
 
 TRACK = {"id": "t1", "name": "Song", "duration_ms": 200000, "explicit": False, "type": "track",
@@ -159,3 +162,33 @@ def test_every_row_has_exactly_the_declared_columns(platform):
     assert set(tables) == set(spotify.TABLES)
     for table, rows in tables.items():
         assert set(next(iter(rows))) == set(spotify.TABLES[table]), table
+
+
+def test_top_lists_are_one_call_each(platform):
+    """Paging on gives thousands of ranks and over a hundred calls a run, which soon hits Spotify's limit."""
+    spotify, _, _ = platform
+    page = {"items": [TRACK], "next": "https://api.spotify.com/v1/me/top/tracks?offset=50"}
+    http = _Http({f"{spotify.API_URL}/me/top/tracks": page}, [{"access_token": "x", "expires_in": 3600}])
+    rows = list(spotify.top_tracks(spotify.Spotify(http, "abc", "tok"), date(2026, 12, 4)))
+    assert len(rows) == len(spotify.TIME_RANGES)
+    assert len([c for c in http.calls if c[0] == "GET"]) == len(spotify.TIME_RANGES)
+
+
+def test_a_short_rate_limit_is_waited_out(platform, monkeypatch):
+    spotify, _, _ = platform
+    waits = []
+    monkeypatch.setattr(spotify.time, "sleep", waits.append)
+    http = _Http({f"{spotify.API_URL}/me": [_Response({}, 429, {"Retry-After": "3"}), {"id": "u1"}]},
+                 [{"access_token": "x", "expires_in": 3600}])
+    assert spotify.Spotify(http, "abc", "tok").get("/me") == {"id": "u1"}
+    assert waits == [3]
+
+
+def test_a_long_rate_limit_ends_the_run_at_once(platform, monkeypatch):
+    """Spotify can ask a busy app to wait for hours; waiting inside a run only keeps it blocked."""
+    spotify, _, _ = platform
+    monkeypatch.setattr(spotify.time, "sleep", lambda s: pytest.fail("should not wait"))
+    http = _Http({f"{spotify.API_URL}/me": _Response({}, 429, {"Retry-After": "36000"})},
+                 [{"access_token": "x", "expires_in": 3600}])
+    with pytest.raises(spotify.RateLimited, match="10.0 hours"):
+        spotify.Spotify(http, "abc", "tok").get("/me")

@@ -37,6 +37,15 @@ SCOPES = (
 )
 TIME_RANGES = ("short_term", "medium_term", "long_term")
 PAGE_SIZE = 50  # the largest page every endpoint used here accepts
+# Spotify lets a Development Mode app make only so many calls, and answers a
+# busy one with 429 and a Retry-After that can run to hours. A short wait is
+# waited out; a long one ends the run, because the schedule tries again anyway.
+MAX_WAIT = 60
+RETRIES = 3
+
+
+class RateLimited(RuntimeError):
+    pass
 
 
 def setting(name: str) -> str | None:
@@ -75,8 +84,6 @@ class Spotify:
     origin = "spotify"
 
     def __init__(self, http, client_id: str, refresh_token: str):
-        # http: requests, or dlt's requests helper, which retries on 429 and
-        # 5xx and waits as long as Retry-After asks.
         self._http = http
         self._client_id = client_id
         self._refresh_token = refresh_token
@@ -111,9 +118,22 @@ class Spotify:
 
     def get(self, path: str, **params) -> dict:
         url = path if path.startswith("https://") else f"{API_URL}{path}"
-        response = self._http.get(
-            url, params=params or None, headers={"Authorization": f"Bearer {self._token()}"}
-        )
+        for attempt in range(RETRIES + 1):
+            response = self._http.get(
+                url, params=params or None, headers={"Authorization": f"Bearer {self._token()}"}, timeout=30
+            )
+            busy = response.status_code == 429 or response.status_code >= 500
+            if not busy or attempt == RETRIES:
+                break
+            wait = 2 ** attempt
+            if response.status_code == 429:
+                wait = int(response.headers.get("Retry-After") or wait)
+                if wait > MAX_WAIT:
+                    raise RateLimited(
+                        f"Spotify had too many calls from this app and asks it to wait {wait / 3600:.1f} hours. "
+                        "Runs fail until then; the first one after picks up your last 50 plays."
+                    )
+            time.sleep(wait)
         response.raise_for_status()
         return response.json()
 
@@ -221,16 +241,22 @@ def recently_played(sp):
         }
 
 
+def _top(sp, kind: str, time_range: str) -> list[dict]:
+    # The top 50 only, one call: Spotify pages on through thousands of ranks, a
+    # hundred calls and more for a long_term list, which soon hits its limit.
+    return sp.get(f"/me/top/{kind}", time_range=time_range, limit=PAGE_SIZE).get("items") or []
+
+
 def top_tracks(sp, today: date):
     for time_range in TIME_RANGES:
-        for rank, track in enumerate(sp.pages("/me/top/tracks", time_range=time_range), start=1):
+        for rank, track in enumerate(_top(sp, "tracks", time_range), start=1):
             yield {"snapshot_date": today, "time_range": time_range, "rank": rank,
                    **track_row(track), "origin": sp.origin}
 
 
 def top_artists(sp, today: date):
     for time_range in TIME_RANGES:
-        for rank, artist in enumerate(sp.pages("/me/top/artists", time_range=time_range), start=1):
+        for rank, artist in enumerate(_top(sp, "artists", time_range), start=1):
             yield {"snapshot_date": today, "time_range": time_range, "rank": rank,
                    **artist_row(artist), "origin": sp.origin}
 

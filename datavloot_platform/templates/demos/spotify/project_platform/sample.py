@@ -173,12 +173,12 @@ class SampleSpotify:
             # All 90 days at once, where the API gives only the last 50: a
             # sample shows a history that a real account builds up run by run.
             return {"items": self._plays, "next": None}
+        if path in ("/me/top/tracks", "/me/top/artists"):
+            return {"items": self._top(path.rsplit("/", 1)[1], params["time_range"]), "next": None}
         raise KeyError(path)
 
     def pages(self, path: str, key: str | None = None, **params):
-        if path in ("/me/top/tracks", "/me/top/artists"):
-            yield from self._top(path.rsplit("/", 1)[1], params["time_range"])
-        elif path == "/me/tracks":
+        if path == "/me/tracks":
             yield from self._saved
         elif path == "/me/playlists":
             yield from (playlist for playlist, _ in self._playlists)

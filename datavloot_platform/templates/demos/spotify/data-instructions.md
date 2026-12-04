@@ -17,7 +17,7 @@ written is covered below, under "Development and production".
   tables hold the sample from `spotify_platform/sample.py`; the `origin` column says which, and
   `macros/stage_spotify.sql` keeps only the rows matching `source.account`.
 - **History**: Spotify returns only the last 50 plays. `recently_played`, `top_tracks` and
-  `top_artists` are merged run by run (the `spotify_sync_every_30_minutes` schedule), so history
+  `top_artists` are merged run by run (`spotify_plays_every_30_minutes` for the plays, `spotify_sync_daily` for the rest), so history
   starts on the day the account is connected. The other tables are replaced on every run.
 - **API limits** (Development Mode, February 2026): no popularity, follower counts or batch lookups;
   playlist tracks only for playlists the user owns or collaborates on. Do not model on fields

@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import dlt
-from dlt.sources.helpers import requests as dlt_requests
+import requests
 from dagster import (
     AssetExecutionContext,
     AssetKey,
@@ -64,7 +64,7 @@ class SpotifyDltTranslator(DagsterDltTranslator):
 def _client():
     # Made when a run first reads from it, not when Dagster loads this module:
     # loading the code must not call Spotify (or refresh a token) every time.
-    return spotify.client(dlt_requests)
+    return spotify.client(requests)
 
 
 @lru_cache(maxsize=1)
@@ -154,21 +154,41 @@ def spotify_dbt_assets(context: AssetExecutionContext, dbt: DbtCliResource):
 
 
 # ---------------------------------------------------------------------------
-# Schedule: Spotify keeps only the last 50 plays, so collect them often
+# Schedules: the plays often, because Spotify keeps only the last 50; the rest
+# once a day, because each call counts towards Spotify's limit for the app
 # ---------------------------------------------------------------------------
+
+spotify_plays = define_asset_job(
+    "spotify_plays",
+    selection=AssetSelection.assets(AssetKey(["spotify", "recently_played"])).downstream(),
+    description="Load your latest plays from Spotify and rebuild the models that use them.",
+)
 
 spotify_sync = define_asset_job(
     "spotify_sync",
     selection=AssetSelection.groups("spotify_ingest").downstream(),
-    description="Load the latest plays and rankings from Spotify and rebuild the models.",
+    description="Load everything from Spotify (plays, rankings, library, playlists) and rebuild the models.",
 )
 
+# On from the start once an account is connected: the sample needs no schedule.
+# Switch them on or off in the Crows Nest's Pipelines panel or in Dagster.
+_connected = DefaultScheduleStatus.RUNNING if spotify.connected() else DefaultScheduleStatus.STOPPED
+
 # 50 plays last about three hours; every 30 minutes leaves room for a missed run
-# or two. On from the start once an account is connected: the sample needs no
-# schedule. Switch it on or off in the Crows Nest's Pipelines panel or in Dagster.
-spotify_sync_schedule = ScheduleDefinition(
-    name="spotify_sync_every_30_minutes",
-    job=spotify_sync,
+# or two, at two calls a run.
+spotify_plays_schedule = ScheduleDefinition(
+    name="spotify_plays_every_30_minutes",
+    job=spotify_plays,
     cron_schedule="*/30 * * * *",
-    default_status=DefaultScheduleStatus.RUNNING if spotify.connected() else DefaultScheduleStatus.STOPPED,
+    default_status=_connected,
+)
+
+# The rankings, Liked Songs and playlists change slowly and take most of the
+# calls: a hundred or so for a large library.
+spotify_sync_schedule = ScheduleDefinition(
+    name="spotify_sync_daily",
+    job=spotify_sync,
+    cron_schedule="15 7 * * *",
+    execution_timezone="Europe/Amsterdam",
+    default_status=_connected,
 )

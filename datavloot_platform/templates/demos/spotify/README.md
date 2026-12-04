@@ -48,12 +48,16 @@ five users. That is plenty for yourself, but it is why this cannot be a ready-ma
    It asks for the Client ID, opens Spotify's login in the browser and saves a refresh token in
    `.env`. That file stays on your machine and git ignores it.
 5. In the Crows Nest, **Pipelines → Materialize all**. Then restart Datavloot
-   (`uv run datavloot start`): from then on the `spotify_sync_every_30_minutes` schedule collects
-   your plays.
+   (`uv run datavloot start`): from then on the `spotify_plays_every_30_minutes` schedule collects
+   your plays, and `spotify_sync_daily` refreshes the rest every morning at 07:15.
 
 **Spotify only hands out your last 50 plays.** Your history in this project starts on the day you
-connect and grows while Datavloot runs, every 30 minutes. Your top tracks and artists, Liked Songs,
-playlists and followed artists are there from the first run. For years of history, Spotify's
+connect and grows while Datavloot runs, every 30 minutes. Your top 50 tracks and artists, Liked Songs,
+playlists and followed artists are there from the first run.
+
+**Spotify limits how often an app may call it.** That is why only the plays are collected every 30
+minutes. When the limit is hit anyway, Spotify can ask the app to wait for hours: runs then fail
+with a message saying how long, and the schedules pick up again by themselves. For years of history, Spotify's
 privacy page lets you request your *Extended streaming history* export. Loading it is a good next
 step to build with your AI assistant.
 
@@ -80,7 +84,7 @@ disconnect for good, also remove the app under **Apps** in your Spotify account 
 apps/
 └── listening_habits.py       # dashboard for the Crows Nest's Dashboards tab (marimo run, no code)
 spotify_platform/
-├── assets.py                 # the dlt and dbt assets, and the 30-minute schedule
+├── assets.py                 # the dlt and dbt assets, and the two schedules
 ├── spotify.py                # the Web API and the rows it becomes
 ├── sample.py                 # the made-up listener
 └── connect.py                # logging in once: uv run python -m spotify_platform.connect
