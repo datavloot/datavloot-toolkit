@@ -105,10 +105,21 @@ The first run downloads the demo's AIS data (41 MB) and builds the models. Follo
 | Command | Folder | What it shows |
 |---|---|---|
 | `datavloot demo --noaa` (the default) | `optimist-demo` | NOAA vessel traffic around Guam, with marine weather |
+| `datavloot demo --spotify` | `spotify` | Your own [Spotify listening history](https://github.com/datavloot/spotify-demo); sample data until you connect an account |
+| `datavloot demo --github` | `github` | Your own [GitHub history as a portfolio](https://github.com/datavloot/github-demo); a sample developer until you connect |
+| `datavloot demo --green-energy` | `green-energy` | [When electricity is cheap in the Netherlands](https://github.com/datavloot/green-energy-demo), and whether it is the wind |
 
 The other steps are the same, with that folder after `cd`. The one-line installers take the demo from
-`DATAVLOOT_DEMO`, for example `$env:DATAVLOOT_DEMO = '<name>'` before the PowerShell one-liner, or
-`curl ... | DATAVLOOT_DEMO=<name> bash`.
+`DATAVLOOT_DEMO`, for example `$env:DATAVLOOT_DEMO = 'spotify'` before the PowerShell one-liner, or
+`curl ... | DATAVLOOT_DEMO=spotify bash`.
+
+NOAA comes with the toolkit. The others live in repositories of their own and are downloaded from
+there, so they need an internet connection; `datavloot update` in a demo's folder installs a newer
+version of it later.
+
+Anyone can make a demo: a Datavloot project in a GitHub or GitLab repository with a version tag
+(like `v1.0.0`). Install one with `datavloot demo --from <repository URL>`. A demo is a program that
+runs on your computer, so for a repository outside datavloot the command says so and asks first.
 
 ### A new, empty project
 

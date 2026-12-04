@@ -363,6 +363,18 @@ def test_install_from_a_self_hosted_gitlab(httpx_available, tmp_path):
     assert {r.url.host for r in host.requests} == {"git.example.org"}
 
 
+
+def test_a_demo_is_placed_without_questions_or_preparing(httpx_available, tmp_path):
+    """`datavloot demo`: a demo runs on its sample first, and the installers prepare it themselves."""
+    host = Host("gitlab", {"v1.0.0": _repo(PROJECT_V1)})
+    dest = tmp_path / "demo"
+    remote.install(
+        dest, host.url, transport=host.transport, ask_token=None,
+        ask=lambda p: pytest.fail("asked: " + p), ask_secret=lambda p: pytest.fail("asked: " + p),
+        runner=lambda cmd: pytest.fail(f"ran {cmd}"), fill_settings=False, prepare_project=False,
+    )
+    assert (dest / "dbt_project.yml").is_file() and not (dest / ".env").exists()
+
 def test_tags_are_read_from_every_page(httpx_available, tmp_path):
     import httpx
 

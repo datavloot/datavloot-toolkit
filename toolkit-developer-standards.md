@@ -11,7 +11,7 @@ When working on any of these components, verify against the standards below.
 |---|---|
 | [dbt-datavloot-optimist](https://github.com/datavloot/dbt-datavloot-optimist) (own repository) | The `optimist` dbt package: macros and the modelling conventions. New projects pin it through `DBT_PACKAGE_VERSION` in `datavloot_platform/cli.py`. |
 | `datavloot_platform/templates/scaffold/` | New-project template, served by `datavloot new`. Mirrors the structure a real project should have. |
-| `datavloot_platform/templates/demos/<name>/` | Worked examples, served by `datavloot demo --<name>` (NOAA by default). Each is an overlay on the scaffold: its own files, plus a `demo.yml` with its title and the scaffold files it removes. |
+| `datavloot_platform/templates/demos/noaa/` | The bundled worked example, served by `datavloot demo`. An overlay on the scaffold: its own files, plus a `demo.yml` with its title and the scaffold files it removes. The other demos are repositories of their own, listed in `DEMO_REPOSITORIES` in `cli.py`. |
 | `datavloot_platform/` | Dagster platform for the toolkit itself. Contains toolkit assets + commented dlt pattern. |
 
 ---
@@ -56,12 +56,11 @@ It is not the right place for project-level or modelling guidance.
 
 ## 5. Checklist for adding a new example project
 
-- [ ] Create `datavloot_platform/templates/demos/<project>/` with a `demo.yml` (`title`, `remove`, `first_run`); the folder name is the `--<project>` flag
-- [ ] Put only what differs from the scaffold in it: `project_platform/` for the Dagster layer (assets.py, definitions.py), models, seeds, notebooks
-- [ ] Give it a `pyproject.toml` with `[tool.dagster]` pointing to `<project>_platform.definitions`
+- [ ] Create it as a project of its own (`datavloot new <name>`) in a repository `datavloot/<name>-demo`, with a committed `uv.lock`, a CI workflow that runs it on its sample data, and a version tag (`v0.1.0`)
+- [ ] Let it run without an account or key: sample data until the user connects their own, and no required `.env` values (`datavloot demo` does not ask for them)
 - [ ] Copy `datavloot_platform/templates/scaffold/data-instructions.md` as the starting `data-instructions.md` and fill in project-specific details
-- [ ] `datavloot demo --list` shows it; no CLI change is needed
-- [ ] Add a section to the root `README.md` describing the example
+- [ ] Add it to `DEMO_REPOSITORIES` in `datavloot_platform/cli.py`; the key is the `--<name>` flag and the folder
+- [ ] List it in the root `README.md` (Other demos) and in the installers' `DATAVLOOT_DEMO` names (`tests/test_scaffold.py` checks both)
 
 ## 6. Core design principle: DRY
 - DRY = Don't Repeat Yourself. Never suggest copying code from one place to another and try to keep those in sync. Always let developer decide where the code should live.

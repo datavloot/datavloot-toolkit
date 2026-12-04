@@ -27,14 +27,44 @@ SHUTDOWN_GRACE_SECONDS = 5
 _IGNORED = ("__pycache__", "*.pyc", ".venv", "target", "dbt_packages", "logs", "*.duckdb")
 _IGNORE = shutil.ignore_patterns(*_IGNORED)
 
-# `datavloot demo` builds a demo as the scaffold plus that demo's overlay in
-# demos/<name>/: only the files it adds or changes, and a demo.yml that says
-# which scaffold files it does not want. A change to the scaffold then reaches
-# every demo without being copied into each.
+# `datavloot demo` builds a bundled demo as the scaffold plus that demo's overlay
+# in demos/<name>/: only the files it adds or changes, and a demo.yml that says
+# which scaffold files it does not want. Scaffold files the overlay leaves alone
+# (dagster.yaml, profiles.yml, the date and time dimensions, ...) stay in step;
+# the ones it replaces (assets.py, pyproject.toml, ...) have to be kept in step
+# by hand. NOAA is bundled, so plain `datavloot demo` works offline.
 DEMOS_DIR = TEMPLATES_DIR / "demos"
 DEFAULT_DEMO = "noaa"
 _DEMO_MANIFEST = "demo.yml"
 _OVERLAY_IGNORE = shutil.ignore_patterns(*_IGNORED, _DEMO_MANIFEST)
+
+
+@dataclasses.dataclass(frozen=True)
+class RemoteDemo:
+    url: str
+    title: str
+
+
+# The other demos live in repositories of their own, each a complete project
+# with its own versions, lock file and CI; `datavloot demo --<name>` installs
+# the latest tag, as `datavloot new --from` does, into ./<name>. Only
+# repositories datavloot maintains belong here: anyone else's demo goes through
+# `datavloot demo --from <url>`, which first says whose code it is about to run.
+DEMO_REPOSITORIES = {
+    "github": RemoteDemo(
+        "https://github.com/datavloot/github-demo",
+        "Your own GitHub history as a portfolio (a sample developer until you connect)",
+    ),
+    "green-energy": RemoteDemo(
+        "https://github.com/datavloot/green-energy-demo",
+        "When is electricity cheap in the Netherlands, and is it the wind?",
+    ),
+    "spotify": RemoteDemo(
+        "https://github.com/datavloot/spotify-demo",
+        "Your own Spotify listening history (sample data until you connect)",
+    ),
+}
+TRUSTED_OWNER = "datavloot"  # on github.com
 
 
 @dataclasses.dataclass(frozen=True)
@@ -313,9 +343,17 @@ def cmd_demo(args: argparse.Namespace) -> None:
     if getattr(args, "list", False):
         print("Demos (default: --noaa):")
         for demo in demos.values():
-            print(f"  --{demo.name:<12} {demo.title}")
+            print(f"  --{demo.name:<14} {demo.title}")
+        for name, demo in DEMO_REPOSITORIES.items():
+            print(f"  --{name:<14} {demo.title}")
+        print("Someone else's demo: datavloot demo --from <repository URL>")
         return
-    demo = demos[getattr(args, "demo", None) or DEFAULT_DEMO]
+    if getattr(args, "source", None):
+        return _demo_from(args.source, args.path)
+    name = getattr(args, "demo", None) or DEFAULT_DEMO
+    if name in DEMO_REPOSITORIES:
+        return _demo_from(DEMO_REPOSITORIES[name].url, args.path or name)
+    demo = demos[name]
     dest = (
         pathlib.Path(args.path).resolve()
         if args.path
@@ -324,7 +362,7 @@ def cmd_demo(args: argparse.Namespace) -> None:
     versions = _versions()
     _copy_template(TEMPLATES_DIR / "scaffold", dest)
     _apply_overlay(dest, demo)
-    # A demo keeps its own name (noaa, spotify, ...), unlike a scaffolded project.
+    # A demo keeps its own name (noaa), unlike a scaffolded project.
     _substitute(dest, demo.name)
     _pin_versions(dest, versions)
     _preinstall_extensions(dest)
@@ -338,6 +376,57 @@ def cmd_demo(args: argparse.Namespace) -> None:
         print(f"\n{demo.first_run}")
     print(f"\nHand data-instructions.md to your AI assistant at the start of a session so it")
     print(f"knows the toolkit's conventions.")
+
+
+def _is_trusted(source) -> bool:
+    return source.kind == "github" and source.repository.split("/")[0].lower() == TRUSTED_OWNER
+
+
+def _confirm_foreign_demo(source) -> bool:
+    """Say whose code a demo from outside datavloot is, and ask before installing it."""
+    from datavloot_platform import remote
+
+    print(
+        f"{source.url} is not a datavloot repository. A demo is a program: installing it\n"
+        "runs its install steps, and starting it runs its code on this computer, with your\n"
+        "access to files, settings and the network. Go on only if you trust whoever maintains\n"
+        "it; you can read its code on that page first."
+    )
+    if not remote._interactive():
+        sys.exit("Error: there is no terminal to ask in, so nothing was installed. "
+                 "Run the same command in a terminal to answer.")
+    try:
+        return input("Install it? [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
+def _demo_from(url: str, path: str | None) -> None:
+    """A demo from a repository: a datavloot one by name, or anyone's with --from."""
+    from datavloot_platform import remote
+
+    try:
+        source = remote.parse_source(url)
+    except remote.RemoteError as e:
+        sys.exit(f"Error: {e}")
+    dest = pathlib.Path(path or source.repository.rsplit("/", 1)[-1]).resolve()
+    if not _is_trusted(source) and not _confirm_foreign_demo(source):
+        sys.exit("Nothing was installed.")
+    _warn_about_location(dest, _to_identifier(dest.name))
+    installer = bool(os.environ.get("DATAVLOOT_INSTALLER"))
+    try:
+        # No questions for .env: a demo runs on its sample until someone connects
+        # an account, and its README says how. The installers prepare it themselves.
+        remote.install(dest, source.url, fill_settings=False, prepare_project=not installer)
+    except remote.RemoteError as e:
+        sys.exit(f"Error: {e}")
+    if installer:
+        return
+    print("\nStart it with:")
+    print(f"  cd \"{dest}\"")
+    print("  uv run datavloot start --run")
+    print("Its README says how to use your own data. `datavloot update` in that folder installs")
+    print("a newer version of the demo later.")
 
 
 def cmd_crowsnest(args: argparse.Namespace) -> None:
@@ -1058,6 +1147,13 @@ def main() -> None:
         which.add_argument(
             f"--{demo.name}", dest="demo", action="store_const", const=demo.name, help=demo.title
         )
+    for name, demo in DEMO_REPOSITORIES.items():
+        which.add_argument(f"--{name}", dest="demo", action="store_const", const=name, help=demo.title)
+    which.add_argument(
+        "--from", dest="source", metavar="URL",
+        help="Someone else's demo: a GitHub or GitLab repository with a tagged release. "
+             "Asks before installing code from outside datavloot",
+    )
     which.add_argument("--list", action="store_true", help="List the demos")
     demo_parser.set_defaults(func=cmd_demo, demo=DEFAULT_DEMO)
 
