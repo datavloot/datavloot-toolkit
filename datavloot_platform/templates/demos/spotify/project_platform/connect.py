@@ -124,7 +124,7 @@ def main() -> None:
     print(f"Connected as {me.get('display_name') or me['id']}. The refresh token is in {spotify.ENV_FILE}.")
     print("\nNext: in the Crows Nest, open Pipelines and click Materialize all. From then on the")
     print("tables show your own data instead of the sample. Restart Datavloot (datavloot start) to")
-    print("turn on the schedules: your plays every 2 hours, the rest once a day.")
+    print("turn on the schedules: your plays every hour, the rest once a day.")
 
 
 if __name__ == "__main__":

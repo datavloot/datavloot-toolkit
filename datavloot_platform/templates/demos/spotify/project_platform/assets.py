@@ -174,12 +174,12 @@ spotify_sync = define_asset_job(
 # Switch them on or off in the Crows Nest's Pipelines panel or in Dagster.
 _connected = DefaultScheduleStatus.RUNNING if spotify.connected() else DefaultScheduleStatus.STOPPED
 
-# 50 tracks take longer than 2 hours to play, so a run every 2 hours misses
-# none, at two calls a run.
+# 50 tracks take over 2 hours to play; Spotify counts a play after about 30
+# seconds, though, so hourly leaves room for skipping. Two calls a run.
 spotify_plays_schedule = ScheduleDefinition(
-    name="spotify_plays_every_2_hours",
+    name="spotify_plays_hourly",
     job=spotify_plays,
-    cron_schedule="0 */2 * * *",
+    cron_schedule="0 * * * *",
     default_status=_connected,
 )
 
