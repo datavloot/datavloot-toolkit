@@ -758,6 +758,9 @@ def start(project, monkeypatch):
 
     marker_seen = []
     monkeypatch.setattr(cli.subprocess, "Popen", popen)
+    # Tests below set sys.platform to win32, and off Windows the real which then
+    # fails (it needs _winapi). Popen is faked, so the path does not matter.
+    monkeypatch.setattr(cli.shutil, "which", lambda *args, **kwargs: None)
     monkeypatch.setattr(cli, "_wait_for_dagster", lambda *args: None)
     monkeypatch.setattr(cli, "cmd_crowsnest", lambda args: marker_seen.append(autostart.start_running(project)))
     monkeypatch.setattr(cli, "terminate_tree", lambda proc: None)

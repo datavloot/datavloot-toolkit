@@ -3,7 +3,8 @@
 # Checks, fastest-to-fail first:
 #
 #   lint       - the templates parse and declare nothing that does not exist
-#   crowsnest  - the Crows Nest security/auth tests, which need the web stack
+#   crowsnest  - the fast tier again, with the web stack and DuckDB, so the
+#                tests `lint` skips run
 #   wheels     - every dependency of the optimist extra installs from a wheel
 #   scaffold-lock - a new project's `uv lock` and `uv sync` work, on Windows and
 #                Linux, for every pull request
@@ -63,6 +64,8 @@ jobs:
   # MockTransports, so `lint` skips those tests. The same goes for the fake
   # Dagster in test_install_scripts.py (`start --run`) and the "Run everything"
   # route in test_crowsnest_materialize.py.
+  # The whole fast tier, not a list of files: the list missed four files, and
+  # tests in two more, that `lint` skips; `smoke` runs only `-m slow`.
   # mcp: the `mcp` extra, for the MCP server in test_crowsnest_mcp.py. pandas: its
   # `catalog` tool reads Elementary's tables as the catalog routes do (fetchdf).
   crowsnest:
@@ -76,9 +79,7 @@ jobs:
       - run: >
           uv run --with pytest --with pyyaml --with "duckdb>=1.5,<2"
           --with fastapi --with httpx --with pytz --with uvicorn --with "mcp>=2.3,<3" --with "pandas>=2.0,<3"
-          python -m pytest tests/test_crowsnest_security.py tests/test_crowsnest_mcp.py tests/test_crowsnest_auth.py tests/test_crowsnest_vm_mode.py
-          tests/test_crowsnest_config.py tests/test_crowsnest_notebooks.py tests/test_crowsnest_apps.py tests/test_extensions.py tests/test_storage.py tests/test_maintenance.py tests/test_remote.py
-          tests/test_install_scripts.py tests/test_crowsnest_materialize.py tests/test_crowsnest_status.py tests/test_crowsnest_shutdown.py tests/test_crowsnest_startup.py -v
+          python -m pytest tests/ -m "not slow and not package" -v
 
   # The runners have compilers, so a real install there succeeds even when a
   # user's laptop would need Rust or a C compiler (cryptography 49+ on Intel Macs
