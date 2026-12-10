@@ -276,6 +276,25 @@ def cmd_demo(args: argparse.Namespace) -> None:
     print(f"knows the toolkit's conventions.")
 
 
+def _exit_normally_on_signals() -> None:
+    """
+    Make the signals that end a start run `finally` blocks and atexit hooks.
+
+    The Marimo servers and Dagster run in sessions of their own, and what stops
+    them (atexit hooks, cmd_start's `finally`) runs only when Python exits
+    normally. uvicorn shuts down on SIGTERM (and on Windows SIGBREAK) and then
+    raises it again into the handler it found, so make those exit normally.
+    Closing the terminal sends SIGHUP, which uvicorn does not handle: turn it
+    into that SIGTERM, unless SIGHUP is ignored (nohup).
+    """
+    if signal.getsignal(signal.SIGTERM) is signal.SIG_DFL:
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    if hasattr(signal, "SIGBREAK") and signal.getsignal(signal.SIGBREAK) is signal.SIG_DFL:
+        signal.signal(signal.SIGBREAK, lambda *_: sys.exit(0))
+    if hasattr(signal, "SIGHUP") and signal.getsignal(signal.SIGHUP) is signal.SIG_DFL:
+        signal.signal(signal.SIGHUP, lambda *_: os.kill(os.getpid(), signal.SIGTERM))
+
+
 def cmd_crowsnest(args: argparse.Namespace) -> None:
     try:
         import uvicorn
@@ -326,18 +345,7 @@ def cmd_crowsnest(args: argparse.Namespace) -> None:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
 
     app = create_app(host=args.host)
-    # The Marimo servers run in a session of their own, and the atexit hooks
-    # that stop them run only when Python exits normally. uvicorn shuts down on
-    # SIGTERM (and on Windows SIGBREAK) and then raises it again into the handler
-    # it found, so make those exit normally. Closing the terminal sends SIGHUP,
-    # which uvicorn does not handle: turn it into that SIGTERM, unless SIGHUP is
-    # ignored (nohup).
-    if signal.getsignal(signal.SIGTERM) is signal.SIG_DFL:
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    if hasattr(signal, "SIGBREAK") and signal.getsignal(signal.SIGBREAK) is signal.SIG_DFL:
-        signal.signal(signal.SIGBREAK, lambda *_: sys.exit(0))
-    if hasattr(signal, "SIGHUP") and signal.getsignal(signal.SIGHUP) is signal.SIG_DFL:
-        signal.signal(signal.SIGHUP, lambda *_: os.kill(os.getpid(), signal.SIGTERM))
+    _exit_normally_on_signals()
     # A server of our own rather than uvicorn.run, so the Crows Nest's Shut down
     # button can ask it to exit (server.py, /api/shutdown); it then returns here
     # like after Ctrl+C, and cmd_start stops Dagster.
@@ -854,16 +862,6 @@ def _start(args, graphql_url, scripts, env, log) -> None:
     stdio: dict = {"stdin": subprocess.DEVNULL} if flags or log else {}
     if log:
         stdio.update(stdout=log, stderr=subprocess.STDOUT)
-    # Runs not updated since this moment were left by an earlier Dagster (cancel_runs).
-    dagster_started = time.time()
-    dagster_proc = subprocess.Popen(
-        [shutil.which("dagster", path=scripts) or "dagster", "dev"],
-        env=env,
-        start_new_session=(os.name != "nt"),
-        creationflags=flags,
-        **stdio,
-    )
-
     # The Crows Nest starts now, not once Dagster is ready: loading a project
     # takes Dagster half a minute or more, and from a shortcut nothing showed
     # in that time. Dagster's readiness is watched beside it; the Crows Nest
@@ -872,7 +870,6 @@ def _start(args, graphql_url, scripts, env, log) -> None:
 
     project_dir = pathlib.Path.cwd()
     startup.set_dagster("starting", expected=startup.last_start_seconds(project_dir))
-    startup.set_dagster_process(dagster_proc)
 
     # As long as Dagster itself may take to load the project, and a minute more.
     home = env.get("DAGSTER_HOME")
@@ -919,9 +916,23 @@ def _start(args, graphql_url, scripts, env, log) -> None:
 
     import threading
 
-    threading.Thread(target=watch, name="dagster-ready", daemon=True).start()
+    # Before Dagster starts: from then on, closing the terminal or a SIGTERM
+    # has to reach the `finally` below, which stops it. Dagster runs in a
+    # session of its own, so nothing else would.
+    _exit_normally_on_signals()
+    # Runs not updated since this moment were left by an earlier Dagster (cancel_runs).
+    dagster_started = time.time()
+    dagster_proc = subprocess.Popen(
+        [shutil.which("dagster", path=scripts) or "dagster", "dev"],
+        env=env,
+        start_new_session=(os.name != "nt"),
+        creationflags=flags,
+        **stdio,
+    )
 
     try:
+        startup.set_dagster_process(dagster_proc)
+        threading.Thread(target=watch, name="dagster-ready", daemon=True).start()
         cmd_crowsnest(args)
     finally:
         # A closed terminal takes stdout with it, and Dagster has to stop anyway.
