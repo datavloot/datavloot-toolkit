@@ -745,7 +745,7 @@ The macros of the [`optimist` dbt package](https://github.com/datavloot/dbt-data
 
 ## Stack versions
 
-Versions below are the ones locked in `uv.lock`, which the Falcon image installs. `pip install datavloot[optimist]` picks the newest release within the bounds in `pyproject.toml`; newer patch releases generally work, minor/major upgrades may require changes. DuckDB is held below 2.0 until the lake has been tried on it.
+Versions below are the ones locked in `uv.lock`, which the Falcon image installs. `pip install datavloot[optimist]` picks the newest release within the bounds in `pyproject.toml`; newer patch releases generally work, minor/major upgrades may require changes.
 
 | Package | Locked version |
 |---|---|
@@ -754,7 +754,7 @@ Versions below are the ones locked in `uv.lock`, which the Falcon image installs
 | dagster-dbt | 0.29.29 |
 | dbt-core | 1.11.11 |
 | dbt-duckdb | 1.10.1 |
-| dlt | 1.30.0 |
-| duckdb | 1.5.3 |
+| dlt | 1.33.0 |
+| duckdb | 2.0.1 |
 | elementary-data | 0.25.1 |
-| marimo | 0.26.0 (0.25.2 on Python 3.10) |
+| marimo | 0.26.0 |

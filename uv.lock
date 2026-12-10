@@ -370,6 +370,18 @@ wheels = [
 ]
 
 [[package]]
+name = "croniter"
+version = "7.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "python-dateutil" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/54/17/3c60d4cf8c8768f8a116328f94ddb2f205e64d5afbb1bcb85f315bfbbf42/croniter-7.0.0.tar.gz", hash = "sha256:a0b2568303c774f6a4ea2d4ce2e72b1ee911029c7070d64a1befe05cdb107f5a", size = 191123, upload-time = "2026-11-09T06:52:40.106Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4c/89/10f9987ebdef47dbe9db94e9c00dcbd91a6ff1aa46ad58bee5b50fa454c9/croniter-7.0.0-py3-none-any.whl", hash = "sha256:92090bce3cef195a037a46b78430c4cdd6250e90671d9d7dcd9e486147daaca4", size = 63225, upload-time = "2026-11-09T06:52:38.545Z" },
+]
+
+[[package]]
 name = "cryptography"
 version = "48.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -615,20 +627,19 @@ requires-dist = [
     { name = "dagster-webserver", marker = "extra == 'optimist'", specifier = ">=1.13.28,<1.14" },
     { name = "dbt-core", marker = "extra == 'optimist'", specifier = ">=1.11,<1.12" },
     { name = "dbt-duckdb", marker = "extra == 'optimist'", specifier = ">=1.10,<2" },
-    { name = "dlt", extras = ["duckdb", "ducklake"], marker = "extra == 'optimist'", specifier = ">=1.28,<2" },
+    { name = "dlt", extras = ["duckdb", "ducklake"], marker = "extra == 'optimist'", specifier = ">=1.33,<2" },
     { name = "duckdb", marker = "extra == 'optimist'", specifier = ">=2.0,<3" },
     { name = "elementary-data", extras = ["duckdb"], marker = "extra == 'optimist'", specifier = ">=0.25,<0.26" },
     { name = "fastapi", marker = "extra == 'optimist'", specifier = ">=0.115,<1" },
     { name = "httpx", marker = "extra == 'optimist'", specifier = ">=0.27,<1" },
     { name = "keyring", marker = "extra == 'optimist'", specifier = ">=25,<26" },
-    { name = "marimo", marker = "extra == 'optimist'", specifier = ">=0.25.2,<0.27" },
+    { name = "marimo", marker = "extra == 'optimist'", specifier = ">=0.26,<0.27" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3,<3" },
     { name = "pandas", marker = "extra == 'optimist'", specifier = ">=2.0,<3" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "python-dotenv", specifier = ">=1.0,<2" },
     { name = "pyyaml", specifier = ">=6.0,<7" },
     { name = "pyyaml", marker = "extra == 'dev'", specifier = ">=6.0" },
-    { name = "sqlglot", marker = "python_full_version < '3.11' and extra == 'optimist'", specifier = "<30" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'optimist'", specifier = ">=0.30,<1" },
 ]
 provides-extras = ["optimist", "mcp", "dev"]
@@ -792,15 +803,17 @@ wheels = [
 
 [[package]]
 name = "dlt"
-version = "1.30.0"
+version = "1.33.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
+    { name = "croniter" },
     { name = "fsspec" },
     { name = "gitpython" },
     { name = "giturlparse" },
     { name = "humanize" },
     { name = "jsonpath-ng" },
+    { name = "markdown-it-py" },
     { name = "orjson", marker = "platform_python_implementation != 'PyPy' and sys_platform != 'emscripten'" },
     { name = "packaging" },
     { name = "pathvalidate" },
@@ -822,9 +835,9 @@ dependencies = [
     { name = "tzdata" },
     { name = "win-precise-time", marker = "python_full_version < '3.13' and os_name == 'nt'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/93/a8/fab4e86b8c9a6f7c04c5ecdb9a7d18297b6ecf6c92e13115eed033714ee7/dlt-1.30.0.tar.gz", hash = "sha256:46157b4c75aabde40c8b12af005e27d51ddde693ebbc2d338682ee0b19527d5b", size = 1155778, upload-time = "2026-08-11T13:21:57.707Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/11/bd/ab4a545eb49ba9f56f6795244cfa5a38e71c81faa27f4cdf7a4f60b11760/dlt-1.33.0.tar.gz", hash = "sha256:0a107848a848b1924f40127f401a6b3288f384f92a3c49f6fadd3b258a429539", size = 1364246, upload-time = "2026-12-02T22:57:25.066Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c7/09/7111a1dfda0b1a92648854182507df1a0c53b17cd258ea5dd206bc65d11f/dlt-1.30.0-py3-none-any.whl", hash = "sha256:7e3c66fc9f8874438539e15123c7ff4f587b5779939e5fca3a43bb3e865cbdab", size = 1432587, upload-time = "2026-08-11T13:21:59.734Z" },
+    { url = "https://files.pythonhosted.org/packages/d0/20/84ea3d6ec5468e4f63535d8afd9b93a47ed02fff5db39f2dae1ae4640e6f/dlt-1.33.0-py3-none-any.whl", hash = "sha256:9eaca253a17af574e108abfc64cb2a5f1eccae765723f2e13c9a7e0c0a77dc7a", size = 1661465, upload-time = "2026-12-02T22:57:19.358Z" },
 ]
 
 [package.optional-dependencies]

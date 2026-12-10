@@ -239,6 +239,10 @@ _MISMATCH = re.compile(
     r"catalog version mismatch: catalog version is (\S+?),? but the extension requires version (\S+?)\.?(?:\s|$)",
     re.I,
 )
+# DuckLake 1.1 (DuckDB 2) words a catalog from a later release this way, without
+# the version it reads; it keeps the mismatch wording for its own pre-release.
+# DuckLake migrates every older version, so a version it does not know is newer.
+_UNSUPPORTED = re.compile(r"Unsupported ducklake_version '([^']+)'", re.I)
 
 
 def _release(version: str) -> tuple[int, ...]:
@@ -256,11 +260,15 @@ def catalog_too_new(catalog: pathlib.Path, error: Exception) -> CatalogTooNew | 
     message says what can be done instead, and whether the catalog holds any
     tables: an empty one can simply be deleted.
     """
-    match = _MISMATCH.search(str(error))
-    if not match:
-        return None
-    found, supported = match.groups()
-    if _release(found) <= _release(supported):
+    if match := _MISMATCH.search(str(error)):
+        found, supported = match.groups()
+        if _release(found) <= _release(supported):
+            return None
+        reads = f"reads version {supported}"
+    elif match := _UNSUPPORTED.search(str(error)):
+        found = match[1]
+        reads = "does not read it"
+    else:
         return None
     tables = _table_count(catalog)
     if tables == 0:
@@ -280,7 +288,7 @@ def catalog_too_new(catalog: pathlib.Path, error: Exception) -> CatalogTooNew | 
         )
     return CatalogTooNew(
         f"The lake's catalog {catalog} has DuckLake catalog version {found}, but this "
-        f"project's DuckDB reads version {supported}. It was written by a newer DuckDB, "
+        f"project's DuckDB {reads}. It was written by a newer DuckDB, "
         "usually a development build, for example one that `uvx --prerelease allow` "
         "installed. A catalog cannot be migrated back to an older version.\n" + remedy
     )

@@ -99,7 +99,7 @@ def test_a_notebook_connection_serves_marimos_own_sql_engine(project):
     con = storage.connect(project, read_only=True, default=True)
     try:
         assert con is duckdb.default_connection()
-        assert duckdb.sql("SELECT count(*) FROM raw.t").fetchone()[0] == 3
+        assert duckdb.sql("SELECT count(*) FROM raw.t").fetchall() == [(3,)]
         # A notebook reruns its first cell: attaching again must not fail.
         storage.connect(project, read_only=True, default=True)
     finally:
@@ -197,7 +197,7 @@ _DUCKLAKE_SAYS = (
 )
 
 
-def _age(project, version="1.1-dev1"):
+def _age(project, version="1.2-dev1"):
     """Mark the project's catalog as written by another DuckLake, as a dev build of DuckDB did."""
     import sqlite3
 
@@ -233,7 +233,7 @@ def test_an_empty_catalog_from_a_newer_ducklake_may_be_deleted(project):
     with pytest.raises(storage.CatalogTooNew) as raised:
         storage.connect(project, read_only=True)
     message = str(raised.value)
-    assert "catalog version 1.1-dev1" in message and "reads version 1.0" in message
+    assert "catalog version 1.2-dev1" in message
     assert "cannot be migrated back" in message
     assert "holds no tables" in message and "catalog.sqlite-wal" in message
 
@@ -252,6 +252,14 @@ def test_the_message_matches_what_ducklake_says():
     """The pattern is DuckLake's wording, as DuckDB 1.5 with DuckLake 1.0 gives it."""
     found = storage.catalog_too_new(pathlib.Path("missing.sqlite"), Exception(_DUCKLAKE_SAYS))
     assert found is not None and "It holds tables." in str(found)
+
+
+def test_the_message_matches_what_ducklake_1_1_says():
+    """DuckDB 2.0 with DuckLake 1.1 names only the version it does not know."""
+    says = "Invalid Input Error: Unsupported ducklake_version '1.2-dev1'"
+    found = storage.catalog_too_new(pathlib.Path("missing.sqlite"), Exception(says))
+    assert found is not None
+    assert "catalog version 1.2-dev1" in str(found) and "does not read it" in str(found)
 
 
 @pytest.mark.slow

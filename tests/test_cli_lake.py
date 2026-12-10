@@ -59,7 +59,7 @@ def test_start_stops_on_a_catalog_from_a_newer_ducklake(project):
     pytest.importorskip("duckdb")
     storage.create(project)
     con = sqlite3.connect(storage.catalog_path(project))
-    con.execute("UPDATE ducklake_metadata SET value = '1.1-dev1' WHERE key = 'version'")
+    con.execute("UPDATE ducklake_metadata SET value = '1.2-dev1' WHERE key = 'version'")
     con.commit()
     con.close()
     with pytest.raises(SystemExit, match="cannot be migrated back") as raised:

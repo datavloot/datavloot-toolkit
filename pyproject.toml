@@ -49,7 +49,8 @@ optimist = [
     "dagster-webserver>=1.13.28,<1.14",
     "dbt-core>=1.11,<1.12",
     "dbt-duckdb>=1.10,<2",
-    "dlt[duckdb,ducklake]>=1.28,<2",  # ducklake: the destination for the project lake, needs pyarrow
+    # 1.33: the first dlt whose duckdb and ducklake extras accept DuckDB 2 (dlt#4600).
+    "dlt[duckdb,ducklake]>=1.33,<2",  # ducklake: the destination for the project lake, needs pyarrow
     "duckdb>=2.0,<3",
     "elementary-data[duckdb]>=0.25,<0.26",
     "fastapi>=0.115,<1",
@@ -57,14 +58,11 @@ optimist = [
     # Where `datavloot new --from` keeps the token for a private repository:
     # Windows Credential Manager, the macOS Keychain or the Secret Service.
     "keyring>=25,<26",
-    # 0.26 raised its Python floor to 3.11 while we still support 3.10, so the
-    # floor stays at 0.25.2: 3.10 installs keep 0.25.x, 3.11+ get 0.26. From 0.26.0
-    # `marimo edit` no longer triggers the Windows firewall question (marimo#11579).
-    "marimo>=0.25.2,<0.27",
+    # 0.26: SQL cells before it called fetchone() on a relation, which DuckDB 2
+    # removed (marimo#11456). From 0.26.0 `marimo edit` also no longer triggers
+    # the Windows firewall question (marimo#11579).
+    "marimo>=0.26,<0.27",
     "pandas>=2.0,<3",
-    # dagster-dbt asks for sqlglot[rs], which from 30.0 pulls in sqlglotc: a C
-    # extension without wheels for Python 3.10, so pip would compile it there.
-    "sqlglot<30; python_version < '3.11'",
     "uvicorn[standard]>=0.30,<1",
 ]
 # The Crows Nest's MCP server on /mcp (#67). Its own extra, not in `optimist`, so
