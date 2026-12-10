@@ -178,6 +178,8 @@ A project pins the toolkit to its minor version (`datavloot[optimist]~=0.4.0`). 
 uv sync --upgrade-package datavloot
 ```
 
+A project made with a release candidate is pinned to it (`datavloot[optimist]~=0.4.0rc3`). Such a pin lets uv keep choosing release candidates, so a later upgrade can pick `0.4.1rc1` over `0.4.0`. Once the final release is out, change the pin in `pyproject.toml` to `~=0.4.0`.
+
 Moving to a newer minor version is a change to `pyproject.toml` and `packages.yml` (see [#55](https://github.com/datavloot/datavloot-toolkit/issues/55)). From 0.5 the toolkit needs Python 3.11 or newer: a project made before then also needs `requires-python = ">=3.11,<3.15"` in its `pyproject.toml`, or uv cannot lock it.
 
 Without uv, plain pip in a virtual environment of your own works too: `pip install datavloot[optimist]`, then the same steps with `pip install -e .` for `uv sync` and without `uv run`. The installer then picks the newest versions within the bounds rather than the tested ones; uv is the supported route.
@@ -492,7 +494,7 @@ The `datavloot new` scaffold includes a template notebook at `notebooks/explore.
 
 You can also launch notebooks directly from the Crows Nest — the Notebooks panel lists all `.py` files in the `notebooks/` folder and lets you start them with a single click. The panel shows only a Marimo it started itself: one you start with `marimo edit` stays in its own browser tab, and while it holds port 2718 (or the port of `CROWSNEST_MARIMO_URL`) the panel cannot launch another; the panel's error names the command that stops it.
 
-A notebook that others should read rather than edit becomes an app: move it to an `apps/` folder in the project. The Crows Nest's **Dashboards** panel serves everything in `apps/` with `marimo run`: the output, without the code. Paths in the app such as `css_file` resolve from `apps/`.
+A notebook that others should read rather than edit becomes an app: move it to an `apps/` folder in the project. The Crows Nest's **Dashboards** panel serves everything in `apps/` with `marimo run`: the output, without the code. Paths in the app such as `css_file` resolve from `apps/`. Apps can link to each other with a relative link, `mo.md("[Details](?file=details.py)")`, so an overview app can lead to detail apps.
 
 ---
 
