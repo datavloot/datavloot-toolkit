@@ -103,7 +103,7 @@ def test_powershell_and_bash_install_the_same_things():
     assert _setting(ps1, r"^\$DagsterPort = (\d+)") == _setting(sh, r"^DAGSTER_PORT=(\d+)")
     for text in (ps1, sh):
         assert "datavloot[optimist]@latest" in text
-        for variable in ("DATAVLOOT_DIR", "DATAVLOOT_VERSION", "DATAVLOOT_FROM"):
+        for variable in ("DATAVLOOT_DEMO", "DATAVLOOT_DIR", "DATAVLOOT_VERSION", "DATAVLOOT_FROM"):
             assert variable in text
 
 
