@@ -162,6 +162,17 @@ used while it lived here.
     repository), and whether the
     release notes on the website need updating. Then remove the build worktree
     (`git worktree remove ../datavloot-build`).
+11. After a minor or major release, move the demos that have their own repository
+    (`DEMO_REPOSITORIES` in [`cli.py`](../datavloot_platform/cli.py)) to it. `datavloot demo`
+    installs a demo from its newest tag with `uv sync --locked`, so the demo runs on the toolkit
+    its own `uv.lock` holds, whatever version is installed globally. A demo with
+    `datavloot[optimist]~=0.4.0` keeps running on 0.4 after 0.5.0 is out. In each repository:
+    set `datavloot[optimist]~=X.Y.0` in `pyproject.toml`, set the optimist tag in
+    `packages.yml` to `DBT_PACKAGE_VERSION`, run `uv lock`, open a pull request, merge it once
+    CI passes, and tag the merge commit with the demo's own next version (`vA.B.C`). Projects
+    that already have the demo get it with `datavloot update`. A patch release needs no new
+    pin, because `~=` already allows it. Run `uv lock` and tag again only when a demo needs
+    the fix.
 
 ### Current state
 
