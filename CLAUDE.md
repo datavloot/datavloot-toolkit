@@ -26,7 +26,7 @@ request, so do not run the slow tiers locally unless the task asks.
 | You changed | Run |
 |---|---|
 | anything | `uv run --with pytest --with pyyaml python -m pytest tests/ -m "not slow and not package" -q` |
-| `crowsnest/`, `remote.py`, `storage.py`, `extensions.py`, `maintenance.py`, installers | the file's tests with the web stack: `uv run --with pytest --with pyyaml --with "duckdb>=1.5,<2" --with fastapi --with httpx --with pytz --with uvicorn python -m pytest tests/<file> -q`. These tests `importorskip`: check they say passed, not skipped |
+| `crowsnest/`, `remote.py`, `storage.py`, `extensions.py`, `maintenance.py`, installers | the file's tests with the web stack: `uv run --with pytest --with pyyaml --with "duckdb>=2.0,<3" --with fastapi --with httpx --with pytz --with tzdata --with uvicorn python -m pytest tests/<file> -q` (tzdata: on Windows DuckDB 2 needs it for the local time zone). These tests `importorskip`: check they say passed, not skipped |
 | `templates/`, `DBT_PACKAGE_VERSION` | `pytest -m slow` (network, minutes); usually CI's job |
 | `pyproject.toml`, new files under `datavloot_platform/` | `uv run --with pytest --with pyyaml python -m pytest tests/test_packaging.py -q` |
 | dependencies in `pyproject.toml` | `uv lock`, and commit `uv.lock` with it |

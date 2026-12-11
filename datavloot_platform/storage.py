@@ -6,8 +6,8 @@ The lake is DuckLake: a SQLite catalog and Parquet files, both in
 everything else -- dlt, notebooks, the Crows Nest -- goes through this module,
 so the attach options below are written down once.
 
-What the attach relies on, each verified against DuckDB 1.5 with the ducklake
-and sqlite extensions:
+What the attach relies on, with DuckDB 2.0 and the ducklake and sqlite
+extensions:
 
   - WAL journal mode on the catalog. In SQLite's default mode a reader and a
     writer lock each other out: a notebook stalls for seconds per query during a
@@ -18,9 +18,12 @@ and sqlite extensions:
     pipeline started from different folders would write to different places.
     The override applies to the session only, and the file paths inside the
     catalog are relative to the data path, so a moved project keeps working.
-  - One commit at a time. A second process committing at the same moment fails
-    with "database is locked" instead of waiting; neither DuckLake's retries nor
-    a SQLite busy timeout change that. Writers have to take turns.
+  - Writers take turns. Two processes that commit at the same moment both
+    succeed when they touch different data (inserts wait a fraction of a
+    second), but when they change the same table -- a rebuild, a delete, an
+    update -- one of them fails with "Failed to commit DuckLake transaction".
+    dbt rebuilds tables, so in Dagster the writers share one pool. (On DuckDB
+    1.5 even unrelated commits failed, with "database is locked".)
   - The catalog is created by the project's own DuckDB. DuckLake writes its
     catalog format version into the catalog, and refuses a catalog newer than
     it can read; there is no way back. A `datavloot` run through uvx has a
@@ -236,6 +239,11 @@ _MISMATCH = re.compile(
     r"catalog version mismatch: catalog version is (\S+?),? but the extension requires version (\S+?)\.?(?:\s|$)",
     re.I,
 )
+# DuckLake 1.1 (DuckDB 2) words a catalog from a later release this way, without
+# the version it reads; it keeps the mismatch wording for its own pre-release. It
+# says the same of a version it does not know that is older, such as an early
+# pre-release, so the version it writes itself decides (_written_version).
+_UNSUPPORTED = re.compile(r"Unsupported ducklake_version '([^']+)'", re.I)
 
 
 def _release(version: str) -> tuple[int, ...]:
@@ -253,11 +261,18 @@ def catalog_too_new(catalog: pathlib.Path, error: Exception) -> CatalogTooNew | 
     message says what can be done instead, and whether the catalog holds any
     tables: an empty one can simply be deleted.
     """
-    match = _MISMATCH.search(str(error))
-    if not match:
-        return None
-    found, supported = match.groups()
-    if _release(found) <= _release(supported):
+    if match := _MISMATCH.search(str(error)):
+        found, supported = match.groups()
+        if _release(found) <= _release(supported):
+            return None
+        reads = f"reads version {supported}"
+    elif match := _UNSUPPORTED.search(str(error)):
+        found = match[1]
+        written = _written_version()
+        if written is None or _release(found) <= _release(written):
+            return None
+        reads = f"reads version {written}"
+    else:
         return None
     tables = _table_count(catalog)
     if tables == 0:
@@ -277,10 +292,30 @@ def catalog_too_new(catalog: pathlib.Path, error: Exception) -> CatalogTooNew | 
         )
     return CatalogTooNew(
         f"The lake's catalog {catalog} has DuckLake catalog version {found}, but this "
-        f"project's DuckDB reads version {supported}. It was written by a newer DuckDB, "
+        f"project's DuckDB {reads}. It was written by a newer DuckDB, "
         "usually a development build, for example one that `uvx --prerelease allow` "
         "installed. A catalog cannot be migrated back to an older version.\n" + remedy
     )
+
+
+def _written_version() -> str | None:
+    """The catalog version this DuckDB's DuckLake writes, from a throwaway catalog; None if that fails."""
+    import tempfile
+
+    try:
+        import duckdb
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, duckdb.connect() as conn:
+            for name in extensions.REQUIRED:
+                extensions.ensure_loaded(conn, name)
+            conn.execute(attach_statement(pathlib.Path(tmp, "probe.sqlite"), pathlib.Path(tmp), "probe"))
+            (version,) = conn.execute(
+                "SELECT value FROM __ducklake_metadata_probe.ducklake_metadata WHERE key = 'version'"
+            ).fetchone()
+            conn.execute("DETACH probe")
+            return version
+    except Exception:
+        return None
 
 
 def _table_count(catalog: pathlib.Path) -> int | None:

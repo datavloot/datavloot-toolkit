@@ -14,7 +14,8 @@ PROJECT_DIR = Path(__file__).parent.parent  # noaa/
 CSV_PATH = PROJECT_DIR / "data" / "guam_2025.csv"
 
 # Every asset that writes to the lake runs in this pool. dagster.yaml limits each
-# pool to one at a time, because the lake takes one commit at a time.
+# pool to one at a time: two writers that change the same table at once conflict,
+# and one of them fails (see datavloot_platform/storage.py).
 LAKE_POOL = "lake"
 
 # Dagster is the only production writer: it builds the prod target, while a

@@ -803,6 +803,18 @@ def test_code_location_name(tmp_path):
     assert remote.code_location_name(tmp_path) == "kc"
 
 
+def test_code_location_name_after_a_windows_editor(tmp_path):
+    """Notepad and others may start the file with a BOM."""
+    (tmp_path / "pyproject.toml").write_bytes(b"\xef\xbb\xbf" + PROJECT_V1["pyproject.toml"].encode())
+    assert remote.code_location_name(tmp_path) == "kc"
+
+
+@pytest.mark.parametrize("text", ["tool = 1\n", "[tool]\ndagster = 'kc'\n", "not toml ["])
+def test_code_location_name_of_an_odd_pyproject_is_none(tmp_path, text):
+    (tmp_path / "pyproject.toml").write_text(text, encoding="utf-8")
+    assert remote.code_location_name(tmp_path) is None
+
+
 def test_run_after_update_without_dagster(httpx_available, tmp_path, monkeypatch):
     import httpx
 

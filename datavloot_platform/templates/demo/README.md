@@ -147,7 +147,7 @@ uv run marimo run apps/vessel_traffic.py
 
 Build in `notebooks/`, then move what others should read to `apps/`.
 
-On Windows, with Marimo older than 0.26 (Python 3.10, or a project installed before 0.26), the first notebook can make Windows Defender Firewall ask whether Python may access public and private networks. Choose **Cancel**: everything runs on `localhost`, which the firewall does not block. Do not allow public networks; [Working in a project](https://github.com/datavloot/datavloot-toolkit/blob/main/docs/getting-started.md#windows-asks-whether-python-may-use-public-and-private-networks) explains why and how to undo it.
+On Windows, with Marimo older than 0.26 (a project installed before 0.26), the first notebook can make Windows Defender Firewall ask whether Python may access public and private networks. Choose **Cancel**: everything runs on `localhost`, which the firewall does not block. Do not allow public networks; [Working in a project](https://github.com/datavloot/datavloot-toolkit/blob/main/docs/getting-started.md#windows-asks-whether-python-may-use-public-and-private-networks) explains why and how to undo it.
 
 ---
 
@@ -157,11 +157,11 @@ The data is a [DuckLake](https://ducklake.select) in `lake/`: the catalog in `la
 
 ### Install the DuckDB CLI
 
-Use the same version as the `duckdb` package in your environment, not the latest release: the toolkit holds DuckDB below 2.0 (`duckdb<2` in its own `pyproject.toml`, not this project's) until the lake has been tried on it, and the latest CLI is 2.0.
+Use the same version as the `duckdb` package in your environment, not the latest release: DuckLake refuses a catalog written by a newer version than its own, and a catalog cannot be migrated back.
 
 ```bash
 # Download the standalone CLI binary (Linux x86-64)
-V=$(uv run python -c "import duckdb; print(duckdb.__version__)")   # a 1.x, e.g. 1.5.6
+V=$(uv run python -c "import duckdb; print(duckdb.__version__)")   # e.g. 2.0.1
 curl -fLo /tmp/duckdb.zip https://github.com/duckdb/duckdb/releases/download/v$V/duckdb_cli-linux-amd64.zip
 unzip /tmp/duckdb.zip -d ~/.local/bin/
 chmod +x ~/.local/bin/duckdb

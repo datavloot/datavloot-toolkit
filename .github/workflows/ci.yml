@@ -77,7 +77,7 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: >
-          uv run --with pytest --with pyyaml --with "duckdb>=1.5,<2"
+          uv run --with pytest --with pyyaml --with "duckdb>=2.0,<3"
           --with fastapi --with httpx --with pytz --with uvicorn --with "mcp>=2.3,<3" --with "pandas>=2.0,<3"
           python -m pytest tests/ -m "not slow and not package" -v
 
@@ -115,7 +115,7 @@ jobs:
           fi
           no_binary=$(printf -- '--no-binary %s ' $allowed)
           # Oldest and newest supported Python: wheels are built per version.
-          for py in 3.10 3.13; do
+          for py in 3.11 3.13; do
             echo "::group::${{ matrix.platform }}, Python $py"
             uv pip compile pyproject.toml --extra optimist \
               --python-platform ${{ matrix.platform }} --python-version $py \

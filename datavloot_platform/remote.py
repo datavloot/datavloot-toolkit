@@ -39,6 +39,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import urllib.parse
 import zipfile
 from typing import Callable, Iterable
@@ -1244,16 +1245,17 @@ mutation {
 
 
 def code_location_name(project: pathlib.Path) -> str | None:
-    """`code_location_name` from [tool.dagster] in pyproject.toml, read without tomllib (3.10)."""
+    """`code_location_name` from [tool.dagster] in pyproject.toml."""
     try:
-        text = (project / "pyproject.toml").read_text(encoding="utf-8")
-    except OSError:
+        # utf-8-sig: Windows editors may start the file with a BOM, which tomllib refuses.
+        pyproject = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):  # ValueError: undecodable bytes or invalid TOML
         return None
-    section = re.search(r"^\[tool\.dagster\]\s*$(.*?)(?=^\[|\Z)", text, re.M | re.S)
-    if not section:
-        return None
-    m = re.search(r'^\s*code_location_name\s*=\s*["\']([^"\']+)["\']', section[1], re.M)
-    return m[1] if m else None
+    section = pyproject
+    for key in ("tool", "dagster"):
+        section = section.get(key) if isinstance(section, dict) else None
+    name = section.get("code_location_name") if isinstance(section, dict) else None
+    return name if isinstance(name, str) and name else None
 
 
 def run_after_update(project: pathlib.Path, graphql_url: str, start_run: bool) -> str:

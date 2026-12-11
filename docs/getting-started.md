@@ -95,18 +95,17 @@ alerts surface here as asset check failures alongside the asset metadata.
 
 ### Windows asks whether Python may use public and private networks
 
-With Marimo 0.26 or newer, which installs on Python 3.11 and up, opening a notebook no longer
-brings up this question: Marimo's language servers now look for free ports on `127.0.0.1` only.
+With Marimo 0.26 or newer, opening a notebook no longer brings up this question: Marimo's
+language servers now look for free ports on `127.0.0.1` only.
 
-With an older Marimo (Python 3.10, or a project installed before 0.26), the first time a notebook
+With an older Marimo (a project installed before 0.26), the first time a notebook
 opens (from the Crows Nest or with `marimo edit`) Windows Defender Firewall can ask whether Python
 may access public and private networks. **Choose Cancel**, or leave both boxes unticked. Dagster,
 the Crows Nest and Marimo listen on `localhost` only, which the firewall does not block, so
 everything keeps working. The question comes from Marimo, not from anything the toolkit opens: in
 edit mode it looks for free ports for its language servers on all network interfaces, which is
 enough for Windows to ask. Windows asks once per `python.exe`, so it can come back after
-installing a new Python version. A project on Python 3.10 stays on Marimo 0.25; move it to
-Python 3.11 or later and it gets Marimo 0.26, so the question no longer comes.
+installing a new Python version.
 
 Whether Marimo asks or not, do not allow **public networks**. The rule would cover that
 `python.exe` on every port, for good: anything it runs later on a network address is then
@@ -174,12 +173,12 @@ data lives" in the README).
 
 ### Install the DuckDB CLI
 
-Use the same version as the `duckdb` package in your environment, not the latest release: the
-toolkit holds DuckDB below 2.0 (`duckdb<2` in its own `pyproject.toml`, not your project's) until
-the lake has been tried on it, and the latest CLI is 2.0.
+Use the same version as the `duckdb` package in your environment, not the latest release:
+DuckLake refuses a catalog written by a newer version than its own, and a catalog cannot be
+migrated back.
 
 ```bash
-V=$(uv run python -c "import duckdb; print(duckdb.__version__)")   # a 1.x, e.g. 1.5.6
+V=$(uv run python -c "import duckdb; print(duckdb.__version__)")   # e.g. 2.0.1
 curl -fLo /tmp/duckdb.zip https://github.com/duckdb/duckdb/releases/download/v$V/duckdb_cli-linux-amd64.zip
 unzip /tmp/duckdb.zip -d ~/.local/bin/
 chmod +x ~/.local/bin/duckdb
