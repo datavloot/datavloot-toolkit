@@ -1127,8 +1127,15 @@ def install(
     ask=input,
     ask_secret=getpass.getpass,
     runner=None,
+    fill_settings: bool = True,
+    prepare_project: bool = True,
 ) -> dict:
-    """`datavloot new <dest> --from <url>`. Return the record it wrote."""
+    """
+    `datavloot new <dest> --from <url>`. Return the record it wrote.
+
+    `datavloot demo` installs without asking for `.env` settings (fill_settings),
+    and leaves preparing to the installer scripts when they run it (prepare_project).
+    """
     if dest.exists() and not _is_empty_dir(dest):
         raise RemoteError(
             f"'{dest}' already exists and is not empty; nothing in it was changed. "
@@ -1165,8 +1172,10 @@ def install(
     if fetched.token and fetched.token_is_new:
         print(f"The token is stored in {store_token(source, fetched.token)}, for `datavloot update`.")
 
-    fill_env(dest, ask, ask_secret)
-    prepare(dest, runner)
+    if fill_settings:
+        fill_env(dest, ask, ask_secret)
+    if prepare_project:
+        prepare(dest, runner)
     return state
 
 

@@ -98,6 +98,29 @@ What each line does:
 
 The first run downloads the demo's AIS data (41 MB) and builds the models. Follow it in the Pipelines panel.
 
+#### Other demos
+
+`datavloot demo` gives the NOAA demo. Add a flag for another one; `datavloot demo --list` shows them all:
+
+| Command | Folder | What it shows |
+|---|---|---|
+| `datavloot demo --noaa` (the default) | `optimist-demo` | NOAA vessel traffic around Guam, with marine weather |
+| `datavloot demo --spotify` | `spotify` | Your own [Spotify listening history](https://github.com/datavloot/spotify-demo); sample data until you connect an account |
+| `datavloot demo --github` | `github` | Your own [GitHub history as a portfolio](https://github.com/datavloot/github-demo); a sample developer until you connect |
+| `datavloot demo --green-energy` | `green-energy` | [When electricity is cheap in the Netherlands](https://github.com/datavloot/green-energy-demo), and whether it is the wind |
+
+The other steps are the same, with that folder after `cd`. The one-line installers take the demo from
+`DATAVLOOT_DEMO`, for example `$env:DATAVLOOT_DEMO = 'spotify'` before the PowerShell one-liner, or
+`curl ... | DATAVLOOT_DEMO=spotify bash`.
+
+NOAA comes with the toolkit. The others live in repositories of their own and are downloaded from
+there, so they need an internet connection; `datavloot update` in a demo's folder installs a newer
+version of it later.
+
+Anyone can make a demo: a Datavloot project in a GitHub or GitLab repository with a version tag
+(like `v1.0.0`). Install one with `datavloot demo --from <repository URL>`. A demo is a program that
+runs on your computer, so for a repository outside datavloot the command says so and asks first.
+
 ### A new, empty project
 
 With your project's name (letters, digits, `-` and `_`) in place of `my-project`:
@@ -394,7 +417,7 @@ publicly available AIS vessel position broadcasts from [NOAA](https://www.noaa.g
 - Building `dim_vessel`, `dim_port`, and `fct_port_event` with toolkit macros
 - Configuring data quality tests at every layer
 
-Run `datavloot demo` to copy it locally, or browse it at [datavloot_platform/templates/demo/](https://github.com/datavloot/datavloot-toolkit/tree/main/datavloot_platform/templates/demo). See the [demo README](https://github.com/datavloot/datavloot-toolkit/blob/main/datavloot_platform/templates/demo/README.md) for details.
+Run `datavloot demo` to copy it locally (`datavloot demo --list` shows the other demos), or browse it at [datavloot_platform/templates/demo/](https://github.com/datavloot/datavloot-toolkit/tree/main/datavloot_platform/templates/demo). See the [demo README](https://github.com/datavloot/datavloot-toolkit/blob/main/datavloot_platform/templates/demo/README.md) for details.
 
 ---
 

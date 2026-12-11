@@ -1,4 +1,5 @@
 import argparse
+import dataclasses
 import importlib.metadata
 import os
 import pathlib
@@ -26,6 +27,34 @@ SHUTDOWN_GRACE_SECONDS = 5
 _IGNORE = shutil.ignore_patterns(
     "__pycache__", "*.pyc", ".venv", "target", "dbt_packages", "logs"
 )
+
+
+@dataclasses.dataclass(frozen=True)
+class RemoteDemo:
+    url: str
+    title: str
+
+
+# The other demos live in repositories of their own, each a complete project
+# with its own versions, lock file and CI; `datavloot demo --<name>` installs
+# the latest tag, as `datavloot new --from` does, into ./<name>. Only
+# repositories datavloot maintains belong here: anyone else's demo goes through
+# `datavloot demo --from <url>`, which first says whose code it is about to run.
+DEMO_REPOSITORIES = {
+    "github": RemoteDemo(
+        "https://github.com/datavloot/github-demo",
+        "Your own GitHub history as a portfolio (a sample developer until you connect)",
+    ),
+    "green-energy": RemoteDemo(
+        "https://github.com/datavloot/green-energy-demo",
+        "When is electricity cheap in the Netherlands, and is it the wind?",
+    ),
+    "spotify": RemoteDemo(
+        "https://github.com/datavloot/spotify-demo",
+        "Your own Spotify listening history (sample data until you connect)",
+    ),
+}
+TRUSTED_OWNER = "datavloot"  # on github.com
 
 
 def _copy_template(source: pathlib.Path, dest: pathlib.Path) -> None:
@@ -255,6 +284,18 @@ def cmd_update(args: argparse.Namespace) -> None:
 
 
 def cmd_demo(args: argparse.Namespace) -> None:
+    if getattr(args, "list", False):
+        print("Demos (default: --noaa):")
+        print(f"  --{'noaa':<14} NOAA vessel traffic around Guam, with marine weather")
+        for name, demo in DEMO_REPOSITORIES.items():
+            print(f"  --{name:<14} {demo.title}")
+        print("Someone else's demo: datavloot demo --from <repository URL>")
+        return
+    if getattr(args, "source", None):
+        return _demo_from(args.source, args.path)
+    name = getattr(args, "demo", None)
+    if name in DEMO_REPOSITORIES:
+        return _demo_from(DEMO_REPOSITORIES[name].url, args.path or name)
     dest = (
         pathlib.Path(args.path).resolve()
         if args.path
@@ -274,6 +315,57 @@ def cmd_demo(args: argparse.Namespace) -> None:
     print(f"\nThe first run downloads NOAA's Guam 2025 AIS data into data/ (41 MB, 366 MB unpacked).")
     print(f"\nHand data-instructions.md to your AI assistant at the start of a session so it")
     print(f"knows the toolkit's conventions.")
+
+
+def _is_trusted(source) -> bool:
+    return source.kind == "github" and source.repository.split("/")[0].lower() == TRUSTED_OWNER
+
+
+def _confirm_foreign_demo(source) -> bool:
+    """Say whose code a demo from outside datavloot is, and ask before installing it."""
+    from datavloot_platform import remote
+
+    print(
+        f"{source.url} is not a datavloot repository. A demo is a program: installing it\n"
+        "runs its install steps, and starting it runs its code on this computer, with your\n"
+        "access to files, settings and the network. Go on only if you trust whoever maintains\n"
+        "it; you can read its code on that page first."
+    )
+    if not remote._interactive():
+        sys.exit("Error: there is no terminal to ask in, so nothing was installed. "
+                 "Run the same command in a terminal to answer.")
+    try:
+        return input("Install it? [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
+def _demo_from(url: str, path: str | None) -> None:
+    """A demo from a repository: a datavloot one by name, or anyone's with --from."""
+    from datavloot_platform import remote
+
+    try:
+        source = remote.parse_source(url)
+    except remote.RemoteError as e:
+        sys.exit(f"Error: {e}")
+    dest = pathlib.Path(path or source.repository.rsplit("/", 1)[-1]).resolve()
+    if not _is_trusted(source) and not _confirm_foreign_demo(source):
+        sys.exit("Nothing was installed.")
+    _warn_about_location(dest, _to_identifier(dest.name))
+    installer = bool(os.environ.get("DATAVLOOT_INSTALLER"))
+    try:
+        # No questions for .env: a demo runs on its sample until someone connects
+        # an account, and its README says how. The installers prepare it themselves.
+        remote.install(dest, source.url, fill_settings=False, prepare_project=not installer)
+    except remote.RemoteError as e:
+        sys.exit(f"Error: {e}")
+    if installer:
+        return
+    print("\nStart it with:")
+    print(f"  cd \"{dest}\"")
+    print("  uv run datavloot start --run")
+    print("Its README says how to use your own data. `datavloot update` in that folder installs")
+    print("a newer version of the demo later.")
 
 
 def cmd_crowsnest(args: argparse.Namespace) -> None:
@@ -982,13 +1074,26 @@ def main() -> None:
     update_parser.set_defaults(func=cmd_update, run=True)
 
     demo_parser = subparsers.add_parser(
-        "demo", help="Copy the NOAA worked example to a local directory"
+        "demo", help="Copy a worked example project to a local directory (default: the NOAA demo)"
     )
     demo_parser.add_argument(
         "path",
         nargs="?",
-        help="Path for the demo (default: ./optimist-demo)",
+        help="Path for the demo (default: ./optimist-demo for NOAA, ./<name> for the others)",
     )
+    which = demo_parser.add_mutually_exclusive_group()
+    which.add_argument(
+        "--noaa", dest="demo", action="store_const", const="noaa",
+        help="NOAA vessel traffic around Guam, with marine weather (the default; comes with the toolkit)",
+    )
+    for name, demo in DEMO_REPOSITORIES.items():
+        which.add_argument(f"--{name}", dest="demo", action="store_const", const=name, help=demo.title)
+    which.add_argument(
+        "--from", dest="source", metavar="URL",
+        help="Someone else's demo: a GitHub or GitLab repository with a tagged release. "
+             "Asks before installing code from outside datavloot",
+    )
+    which.add_argument("--list", action="store_true", help="List the demos")
     demo_parser.set_defaults(func=cmd_demo)
 
     crowsnest_parser = subparsers.add_parser(
