@@ -9,6 +9,7 @@ any one is covered.
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 
 import pytest
@@ -16,6 +17,17 @@ import pytest
 from datavloot_platform import cli
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture(autouse=True)
+def _keep_signal_handlers():
+    """cmd_start sets handlers for the signals that end it: keep pytest's own."""
+    signals = [getattr(signal, name) for name in ("SIGTERM", "SIGHUP", "SIGBREAK") if hasattr(signal, name)]
+    saved = {sig: signal.getsignal(sig) for sig in signals}
+    yield
+    for sig, handler in saved.items():
+        if handler is not None and signal.getsignal(sig) is not handler:
+            signal.signal(sig, handler)
 
 
 @pytest.fixture(scope="session")

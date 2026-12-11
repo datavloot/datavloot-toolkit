@@ -681,3 +681,47 @@ def test_dagster_stops_when_a_real_terminal_closes(app, tmp_path, monkeypatch):
         kill_tree(start)
         if pid_file.exists():
             kill_tree(int(pid_file.read_text()))
+
+
+# `datavloot start` with a Crows Nest that is still loading: it writes a file
+# to say so, then takes its time, as imports and create_app can.
+START_BEFORE_SERVING = """
+import argparse, pathlib, sys, time
+from datavloot_platform import cli
+cli._wait_for_dagster = lambda *args: None
+def still_loading(args):
+    pathlib.Path(sys.argv[2]).touch()
+    time.sleep(60)
+cli.cmd_crowsnest = still_loading
+cli.cmd_start(argparse.Namespace(host="127.0.0.1", port=int(sys.argv[1]), open=False))
+"""
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="Windows has no SIGHUP")
+@pytest.mark.parametrize("sig", ["SIGHUP", "SIGTERM"], ids=["terminal closed", "terminated"])
+def test_dagster_stops_when_the_start_ends_before_the_crows_nest_serves(app, tmp_path, monkeypatch, sig):
+    """Dagster runs in a session of its own: only cmd_start's `finally` stops it (#107)."""
+    pid_file = tmp_path / "dagster.pid"
+    loading = tmp_path / "loading"
+    dagster = tmp_path / "dagster"
+    dagster.write_text(f'#!/bin/sh\necho $$ > "{pid_file}"\nexec sleep 60\n', encoding="utf-8")
+    dagster.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+
+    start = subprocess.Popen(
+        [sys.executable, "-c", START_BEFORE_SERVING, str(port), str(loading)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    try:
+        assert wait_until(lambda: loading.exists() and pid_file.exists(), timeout=30), "Dagster or the Crows Nest never started"
+        start.send_signal(getattr(signal, sig))
+        start.wait(timeout=30)
+        assert wait_until(lambda: not running(int(pid_file.read_text())), timeout=10), f"Dagster outlived the start on {sig}"
+    finally:
+        start.kill()
+        start.wait(timeout=10)
+        if pid_file.exists():
+            kill_tree(int(pid_file.read_text()))
