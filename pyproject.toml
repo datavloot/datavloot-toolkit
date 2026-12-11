@@ -64,6 +64,11 @@ optimist = [
     # dagster-dbt asks for sqlglot[rs], which from 30.0 pulls in sqlglotc: a C
     # extension without wheels for Python 3.10, so pip would compile it there.
     "sqlglot<30; python_version < '3.11'",
+    # From 3.11 dagster-dbt asks for sqlglot[c]. Without a floor uv locks one
+    # sqlglot for every Python, the 29.x above, whose `c` extra takes any sqlglotc;
+    # the only one that fits is 30.10.0, an sdist that does not build (#188).
+    # From 30.11 each sqlglot pins its own sqlglotc, which has wheels.
+    "sqlglot>=30.11,<31; python_version >= '3.11'",
     "uvicorn[standard]>=0.30,<1",
 ]
 # The Crows Nest's MCP server on /mcp (#67). Its own extra, not in `optimist`, so
