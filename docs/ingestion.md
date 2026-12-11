@@ -151,8 +151,7 @@ models:
         +materialized: incremental
 ```
 
-`incremental_column` only has an effect in an incremental folder. Without `unique_key` every run
-appends the whole source again; without `on_schema_change` new source columns never arrive.
+`incremental_column` only has an effect in an incremental folder. Without `unique_key` a changed row comes in as a second row instead of replacing the first; without `incremental_column` every run appends the whole source again; without `on_schema_change` new source columns never arrive.
 
 dlt writes a `_dlt_load_id` and `_dlt_id` column to every table. These are
 internal dlt bookkeeping columns — ignore them in staging models; they are not
