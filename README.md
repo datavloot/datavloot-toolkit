@@ -178,7 +178,7 @@ A project pins the toolkit to its minor version (`datavloot[optimist]~=0.4.0`). 
 uv sync --upgrade-package datavloot
 ```
 
-A project made with a release candidate is pinned to it (`datavloot[optimist]~=0.4.0rc3`). Such a pin lets uv keep choosing release candidates, so a later upgrade can pick `0.4.1rc1` over `0.4.0`. Once the final release is out, change the pin in `pyproject.toml` to `~=0.4.0`.
+A project made with a release candidate is pinned to it (`datavloot[optimist]~=0.5.0rc1`). Such a pin lets uv keep choosing release candidates, so a later upgrade can pick `0.5.1rc1` over `0.5.0`. Once the final release is out, change the pin in `pyproject.toml` to `~=0.5.0`.
 
 Moving to a newer minor version is a change to `pyproject.toml` and `packages.yml` (see [#55](https://github.com/datavloot/datavloot-toolkit/issues/55)). From 0.5 the toolkit needs Python 3.11 or newer: a project made before then also needs `requires-python = ">=3.11,<3.15"` in its `pyproject.toml`, or uv cannot lock it.
 
