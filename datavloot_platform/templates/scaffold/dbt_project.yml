@@ -21,7 +21,12 @@ models:
   <project_name>:
     source:
       +schema: source
-      +materialized: incremental  # only new rows per run; pair with incremental_column in stage_source and unique_key per model
+      # A safe start: every run rebuilds each staging table from its whole source, so a rerun
+      # cannot duplicate rows. That gets slow as sources grow. Once a source is loaded
+      # incrementally, move its models to a subfolder set to +materialized: incremental, with
+      # incremental_column in stage_source and unique_key and on_schema_change in the model, as
+      # the NOAA demo's source/ais does. Without unique_key every run appends the whole source again.
+      +materialized: table
     business:
       +materialized: table
       +schema: business

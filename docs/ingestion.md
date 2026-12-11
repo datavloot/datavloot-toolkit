@@ -137,6 +137,14 @@ Then create the staging model:
 {{ optimist.stage_source('example_api', 'orders', incremental_column='updated_at') }}
 ```
 
+The source layer is a table by default: every run rebuilds it from the whole source, and
+`incremental_column` has no effect. That is safe but slow as sources grow. For a source dlt loads
+incrementally, as above, put its models in a subfolder of `models/source/` set to
+`+materialized: incremental` in `dbt_project.yml`, and give the model a `unique_key` and `on_schema_change`
+(`{{ config(unique_key='id', on_schema_change='append_new_columns') }}`). Without a `unique_key`
+every run appends the whole source again; without `on_schema_change` new source columns never
+arrive.
+
 dlt writes a `_dlt_load_id` and `_dlt_id` column to every table. These are
 internal dlt bookkeeping columns — ignore them in staging models; they are not
 part of the business data.
