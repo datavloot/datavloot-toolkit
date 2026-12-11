@@ -240,8 +240,9 @@ _MISMATCH = re.compile(
     re.I,
 )
 # DuckLake 1.1 (DuckDB 2) words a catalog from a later release this way, without
-# the version it reads; it keeps the mismatch wording for its own pre-release.
-# DuckLake migrates every older version, so a version it does not know is newer.
+# the version it reads; it keeps the mismatch wording for its own pre-release. It
+# says the same of a version it does not know that is older, such as an early
+# pre-release, so the version it writes itself decides (_written_version).
 _UNSUPPORTED = re.compile(r"Unsupported ducklake_version '([^']+)'", re.I)
 
 
@@ -267,7 +268,10 @@ def catalog_too_new(catalog: pathlib.Path, error: Exception) -> CatalogTooNew | 
         reads = f"reads version {supported}"
     elif match := _UNSUPPORTED.search(str(error)):
         found = match[1]
-        reads = "does not read it"
+        written = _written_version()
+        if written is None or _release(found) <= _release(written):
+            return None
+        reads = f"reads version {written}"
     else:
         return None
     tables = _table_count(catalog)
@@ -292,6 +296,26 @@ def catalog_too_new(catalog: pathlib.Path, error: Exception) -> CatalogTooNew | 
         "usually a development build, for example one that `uvx --prerelease allow` "
         "installed. A catalog cannot be migrated back to an older version.\n" + remedy
     )
+
+
+def _written_version() -> str | None:
+    """The catalog version this DuckDB's DuckLake writes, from a throwaway catalog; None if that fails."""
+    import tempfile
+
+    try:
+        import duckdb
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, duckdb.connect() as conn:
+            for name in extensions.REQUIRED:
+                extensions.ensure_loaded(conn, name)
+            conn.execute(attach_statement(pathlib.Path(tmp, "probe.sqlite"), pathlib.Path(tmp), "probe"))
+            (version,) = conn.execute(
+                "SELECT value FROM __ducklake_metadata_probe.ducklake_metadata WHERE key = 'version'"
+            ).fetchone()
+            conn.execute("DETACH probe")
+            return version
+    except Exception:
+        return None
 
 
 def _table_count(catalog: pathlib.Path) -> int | None:

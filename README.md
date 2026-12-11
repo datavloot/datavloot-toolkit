@@ -178,7 +178,7 @@ A project pins the toolkit to its minor version (`datavloot[optimist]~=0.4.0`). 
 uv sync --upgrade-package datavloot
 ```
 
-Moving to a newer minor version is a change to `pyproject.toml` and `packages.yml` (see [#55](https://github.com/datavloot/datavloot-toolkit/issues/55)).
+Moving to a newer minor version is a change to `pyproject.toml` and `packages.yml` (see [#55](https://github.com/datavloot/datavloot-toolkit/issues/55)). From 0.5 the toolkit needs Python 3.11 or newer: a project made before then also needs `requires-python = ">=3.11,<3.15"` in its `pyproject.toml`, or uv cannot lock it.
 
 Without uv, plain pip in a virtual environment of your own works too: `pip install datavloot[optimist]`, then the same steps with `pip install -e .` for `uv sync` and without `uv run`. The installer then picks the newest versions within the bounds rather than the tested ones; uv is the supported route.
 

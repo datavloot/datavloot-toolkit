@@ -1247,11 +1247,14 @@ mutation {
 def code_location_name(project: pathlib.Path) -> str | None:
     """`code_location_name` from [tool.dagster] in pyproject.toml."""
     try:
-        with open(project / "pyproject.toml", "rb") as f:
-            pyproject = tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError):
+        # utf-8-sig: Windows editors may start the file with a BOM, which tomllib refuses.
+        pyproject = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):  # ValueError: undecodable bytes or invalid TOML
         return None
-    name = pyproject.get("tool", {}).get("dagster", {}).get("code_location_name")
+    section = pyproject
+    for key in ("tool", "dagster"):
+        section = section.get(key) if isinstance(section, dict) else None
+    name = section.get("code_location_name") if isinstance(section, dict) else None
     return name if isinstance(name, str) and name else None
 
 

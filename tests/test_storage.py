@@ -254,12 +254,27 @@ def test_the_message_matches_what_ducklake_says():
     assert found is not None and "It holds tables." in str(found)
 
 
-def test_the_message_matches_what_ducklake_1_1_says():
+def test_the_message_matches_what_ducklake_1_1_says(monkeypatch):
     """DuckDB 2.0 with DuckLake 1.1 names only the version it does not know."""
+    monkeypatch.setattr(storage, "_written_version", lambda: "1.1")
     says = "Invalid Input Error: Unsupported ducklake_version '1.2-dev1'"
     found = storage.catalog_too_new(pathlib.Path("missing.sqlite"), Exception(says))
     assert found is not None
-    assert "catalog version 1.2-dev1" in str(found) and "does not read it" in str(found)
+    assert "catalog version 1.2-dev1" in str(found) and "reads version 1.1" in str(found)
+
+
+@pytest.mark.parametrize("written", ["1.1", None], ids=["older", "own version unknown"])
+def test_an_unknown_version_that_is_not_newer_keeps_ducklakes_error(monkeypatch, written):
+    """An early pre-release or a damaged catalog is no reason to advise deleting it."""
+    monkeypatch.setattr(storage, "_written_version", lambda: written)
+    says = "Invalid Input Error: Unsupported ducklake_version '1.0-dev1'"
+    assert storage.catalog_too_new(pathlib.Path("missing.sqlite"), Exception(says)) is None
+
+
+def test_the_version_ducklake_writes_is_read_from_a_throwaway_catalog():
+    duckdb = pytest.importorskip("duckdb")
+    expected = "1.1" if int(duckdb.__version__.split(".")[0]) >= 2 else "1.0"
+    assert storage._written_version() == expected
 
 
 @pytest.mark.slow

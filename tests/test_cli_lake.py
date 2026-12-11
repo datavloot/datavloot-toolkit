@@ -3,10 +3,11 @@ Who creates a project's lake: the project's own DuckDB, not the CLI's.
 
 `uvx --prerelease allow --from "datavloot[optimist]==..." datavloot new` ran
 the CLI with a development build of DuckDB, and `new` created the catalog with
-it: DuckLake catalog version 1.1-dev1, which the project's DuckDB 1.5 with
-DuckLake 1.0 refused on the first load, with no way to migrate back. Now `new`
-and `demo` only install extensions, and `start` creates the lake -- or stops
-with what to do when it cannot read the one there is.
+it: a DuckLake catalog version the project's own DuckDB refused on the first
+load, with no way to migrate back (then 1.1-dev1 against DuckDB 1.5; these tests
+fake 1.2-dev1 against DuckDB 2.0). Now `new` and `demo` only install extensions,
+and `start` creates the lake -- or stops with what to do when it cannot read
+the one there is.
 """
 
 import argparse
