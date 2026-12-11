@@ -1,4 +1,4 @@
-{{ config(unique_key=['mmsi', 'base_date_time']) }}
+{{ config(unique_key=['mmsi', 'base_date_time'], on_schema_change='append_new_columns') }}
 {{
     optimist.stage_source(
         'noaa',

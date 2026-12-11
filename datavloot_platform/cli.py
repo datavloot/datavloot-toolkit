@@ -18,7 +18,7 @@ TEMPLATES_DIR = pathlib.Path(__file__).parent / "templates"
 # release was tested with: a tag of github.com/datavloot/dbt-datavloot-optimist.
 # It has its own version series, apart from the toolkit's: bump it with every
 # release of that repository.
-DBT_PACKAGE_VERSION = "0.1.1"
+DBT_PACKAGE_VERSION = "0.1.2"
 
 # How long the Crows Nest waits for open connections when it shuts down, before
 # it goes on regardless (cmd_crowsnest).

@@ -379,6 +379,18 @@ def test_every_model_layer_sets_a_custom_schema(scaffold: pathlib.Path):
     assert missing == [], f"layers with no +schema, will collide with the catalog: {missing}"
 
 
+def test_the_source_layer_is_a_table_by_default(scaffold: pathlib.Path):
+    """
+    An incremental source layer duplicates rows (#88).
+
+    `stage_source` without `incremental_column` selects the whole source on every run, and
+    with no `unique_key` dbt appends it again; with one, rows deleted from the source stay.
+    Incremental is an opt-in per source folder, as in the NOAA demo.
+    """
+    project = yaml.safe_load((scaffold / "dbt_project.yml").read_text(encoding="utf-8"))
+    assert project["models"]["probe"]["source"]["+materialized"] == "table"
+
+
 @pytest.mark.parametrize(
     "relpath",
     [

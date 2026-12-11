@@ -730,7 +730,7 @@ The macros are the `optimist` dbt package, which has its own repository: [dbt-da
 ```yaml
 # packages.yml
 packages:
-  - tarball: "https://codeload.github.com/datavloot/dbt-datavloot-optimist/tar.gz/refs/tags/0.1.1"   # a release tag of dbt-datavloot-optimist
+  - tarball: "https://codeload.github.com/datavloot/dbt-datavloot-optimist/tar.gz/refs/tags/0.1.2"   # a release tag of dbt-datavloot-optimist
     name: optimist
 ```
 

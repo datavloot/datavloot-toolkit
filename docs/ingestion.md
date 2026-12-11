@@ -133,9 +133,25 @@ sources:
 Then create the staging model:
 
 ```sql
--- models/source/stg_example_api__orders.sql
+-- models/source/example_api/stg_example_api__orders.sql
+{{ config(unique_key='order_id', on_schema_change='append_new_columns') }}
 {{ optimist.stage_source('example_api', 'orders', incremental_column='updated_at') }}
 ```
+
+The source layer is a table by default: every run rebuilds it from the whole source. That is safe
+but slow as sources grow, so give a source dlt loads incrementally, as above, a subfolder of its
+own that is incremental too:
+
+```yaml
+# dbt_project.yml
+models:
+  <project_name>:
+    source:
+      example_api:
+        +materialized: incremental
+```
+
+`incremental_column` only has an effect in an incremental folder. Without `unique_key` a changed row comes in as a second row instead of replacing the first; without `incremental_column` every run appends the whole source again; without `on_schema_change` new source columns never arrive.
 
 dlt writes a `_dlt_load_id` and `_dlt_id` column to every table. These are
 internal dlt bookkeeping columns — ignore them in staging models; they are not
