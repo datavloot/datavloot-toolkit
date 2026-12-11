@@ -42,6 +42,12 @@ def _(con, mo):
     SCHEMA = "<project_name>_business"
     FACT   = "fct_<event>"
 
+    # Until the placeholder is filled in, the query can only fail: a red cell
+    # that Marimo's AI also reports as a notebook error.
+    mo.stop(
+        "<" in FACT,
+        mo.md("Set `FACT` in this cell to a fact table from the list above."),
+    )
     df = con.sql(f"SELECT * FROM {SCHEMA}.{FACT} LIMIT 100").df()
     mo.vstack([
         mo.md(f"## Preview — `{SCHEMA}.{FACT}`"),
@@ -55,6 +61,10 @@ def _(FACT, SCHEMA, con, mo):
     # Edit the GROUP BY column to match a dimension in your fact table
     GROUP_BY = "<dimension_column>"
 
+    mo.stop(
+        "<" in GROUP_BY,
+        mo.md(f"Set `GROUP_BY` in this cell to a column of `{FACT}`."),
+    )
     summary = con.sql(f"""
         SELECT {GROUP_BY}, COUNT(*) AS events
         FROM {SCHEMA}.{FACT}
