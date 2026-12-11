@@ -606,28 +606,53 @@ next to the editor's title says which it is, and `datavloot launch` prints it.
 
 ### An MCP server for agents
 
-The Crows Nest can serve an MCP server on `/mcp`, so an agent such as Claude Code
-can ask questions of the lake. It needs the `mcp` extra: in a project, change
-`datavloot[optimist]` to `datavloot[optimist,mcp]` in `pyproject.toml` and run
-`uv sync`. Then, with the Crows Nest running:
+The Crows Nest can serve an MCP server on `/mcp`, so an agent can ask questions
+of the lake: any client that speaks MCP over HTTP ("Streamable HTTP"), such as
+Claude Code, GitHub Copilot in VS Code or Cursor. It needs the `mcp` extra: in a
+project, change `datavloot[optimist]` to `datavloot[optimist,mcp]` in
+`pyproject.toml` and run `uv sync`. The start banner then has a line
+`MCP: query, catalog, runs on /mcp`.
 
-```bash
-claude mcp add --transport http crowsnest http://127.0.0.1:8080/mcp
+Give the client the address `http://127.0.0.1:8080/mcp`, with the Crows Nest's
+own port if it has another. Most clients read it from a JSON file in this shape;
+where that file goes differs per client, so see its documentation:
+
+```json
+{
+  "mcpServers": {
+    "crowsnest": { "type": "http", "url": "http://127.0.0.1:8080/mcp" }
+  }
+}
 ```
+
+Claude Code reads it as `.mcp.json` at the root of the project, or adds it, for
+the folder you run it in only, with
+`claude mcp add --transport http crowsnest http://127.0.0.1:8080/mcp`. A client
+that only starts servers as a local command (stdio) reaches it through a bridge:
+`npx -y mcp-remote http://127.0.0.1:8080/mcp`.
 
 Its three tools only read. `query` runs one SQL statement under the read-only
 editor's checks, also where `CROWSNEST_SQL_WRITE` lets the editor write, and
 returns at most 10,000 rows. `catalog` lists the tables dbt knows of with their
 descriptions, or one table's columns. `runs` lists recent pipeline runs and, for a
-failed one, what went wrong.
+failed one, what went wrong. You ask the agent a question and it picks the tools;
+most clients ask your permission before a tool's first use.
 
+- **Start the Crows Nest first.** A client looks for the tools when it starts;
+  started before the Crows Nest, it has none until you reconnect it.
+- **`runs` needs Dagster.** `datavloot launch` starts the Crows Nest alone, so use
+  `datavloot start`. Until Dagster is ready, which takes a while after the Crows
+  Nest, `runs` says it cannot connect.
 - **Where the data goes.** The server calls no model; the agent's model reads what
   the tools return. With a model behind an external API, query results leave the
   machine.
 - **Who can call it.** On a laptop `/mcp` answers agents on the same machine only:
   a request from a web page (one with an `Origin` header) or under a host name other
-  than localhost is refused. On a shared host it takes the same token as the rest:
-  add `--header "Authorization: Bearer <token>"` to `claude mcp add`.
+  than localhost is refused. Clients in a browser therefore do not work there, and
+  connectors that run at their provider, such as those of claude.ai or ChatGPT,
+  cannot reach a laptop at all. On a shared host it takes the same token as the
+  rest: add `"headers": { "Authorization": "Bearer <token>" }` next to `url`, or
+  `--header "Authorization: Bearer <token>"` to `claude mcp add`.
 
 ### Putting the Crows Nest on a shared host
 
