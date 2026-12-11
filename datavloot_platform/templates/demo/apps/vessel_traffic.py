@@ -30,10 +30,12 @@ def _():
 def _(con, mo):
     # Before the first pipeline run the lake is empty: say so, rather than let
     # the query below fail with Marimo's bare "An internal error occurred".
+    # fetchall, not fetchone: on DuckDB 2 a result read only in part keeps the
+    # connection busy, and the next con.sql() fails with ResourceInUseException.
     _built = con.execute("""
         SELECT count(*) FROM information_schema.tables
         WHERE table_schema = 'noaa_business' AND table_name = 'fct_port_event'
-    """).fetchone()[0]
+    """).fetchall()[0][0]
     mo.stop(
         not _built,
         mo.md(
