@@ -63,6 +63,10 @@ optimist = [
     # the Windows firewall question (marimo#11579).
     "marimo>=0.26,<0.27",
     "pandas>=2.0,<3",
+    # dagster-dbt 0.29.33 asks for sqlglot[c]. Before sqlglot 30.11 that extra pins no sqlglotc, or
+    # one with no wheels, so a lock that holds sqlglot 29.x resolves sqlglotc 30.10.0, a source
+    # package whose build fails. 30.11 is the first sqlglot whose sqlglotc ships wheels.
+    "sqlglot>=30.11,<31",
     "uvicorn[standard]>=0.30,<1",
 ]
 # The Crows Nest's MCP server on /mcp (#67). Its own extra, not in `optimist`, so
