@@ -20,6 +20,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import threading
 import zlib
 
 import pytest
@@ -762,7 +763,28 @@ def start(project, monkeypatch):
     # fails (it needs _winapi). Popen is faked, so the path does not matter.
     monkeypatch.setattr(cli.shutil, "which", lambda *args, **kwargs: None)
     monkeypatch.setattr(cli, "_wait_for_dagster", lambda *args: None)
-    monkeypatch.setattr(cli, "cmd_crowsnest", lambda args: marker_seen.append(autostart.start_running(project)))
+    # The real ones would reach a Dagster running on this machine and cancel its runs.
+    monkeypatch.setattr(cli, "cancel_runs", lambda *args, **kwargs: [])
+    monkeypatch.setattr(cli, "free_finished_run_slots", lambda *args: [])
+
+    started = []
+
+    class Thread(threading.Thread):
+        def start(self):
+            started.append(self)
+            super().start()
+
+    monkeypatch.setattr(threading, "Thread", Thread)
+
+    def crowsnest(args):
+        marker_seen.append(autostart.start_running(project))
+        # The real one runs until Datavloot stops. Let the threads cmd_start started
+        # (dagster-ready) finish while the stubs are in place and stdout is open.
+        for thread in started:
+            thread.join(timeout=10)
+            assert not thread.is_alive(), f"{thread.name} outlived cmd_start"
+
+    monkeypatch.setattr(cli, "cmd_crowsnest", crowsnest)
     monkeypatch.setattr(cli, "terminate_tree", lambda proc: None)
     # Creating or checking the lake is tested in test_cli_lake.py.
     monkeypatch.setattr(cli, "_check_lake", lambda project_dir: None)
