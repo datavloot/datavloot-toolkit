@@ -4,6 +4,7 @@ data/
 target/
 dbt_packages/
 logs/
+.user.yml
 __pycache__/
 *.pyc
 .env
