@@ -115,6 +115,20 @@ def test_dbt_deps_does_not_need_git(tmp_path: pathlib.Path, template: str):
 
 
 @pytest.mark.parametrize("template", TEMPLATES)
+def test_git_ignores_the_dbt_user_id(tmp_path: pathlib.Path, template: str):
+    """
+    A new project's .gitignore lists dbt's .user.yml.
+
+    The templates keep profiles.yml in the project root, so the first `dbt deps`
+    writes .user.yml (dbt's anonymous user id) there, and git offered it for the
+    first commit.
+    """
+    dest = tmp_path / "project"
+    cli._copy_template(cli.TEMPLATES_DIR / template, dest)
+    assert ".user.yml" in (dest / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+@pytest.mark.parametrize("template", TEMPLATES)
 def test_projects_install_elementary_in_step_with_its_cli(
     tmp_path: pathlib.Path, repo_root: pathlib.Path, template: str
 ):
