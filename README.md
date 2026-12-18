@@ -602,9 +602,12 @@ next to the editor's title says which it is, and `datavloot launch` prints it.
 - **dbt and dlt.** dbt rebuilds the business layer on every run, so a change there
   lasts until the next one. A change in the source layer stays, but dlt keeps its
   own record of what it loaded: an incremental source does not load deleted rows,
-  or a dropped table, again by itself. To load a source from scratch, reset its
-  dlt state (`dlt pipeline <name> drop`, see the
-  [dlt docs](https://dlthub.com/docs/reference/command-line-interface)).
+  or a dropped table, again by itself. To load a table from scratch, add
+  `refresh="drop_resources"` to `dlt.run(context=context)` in its asset and
+  materialise it once: that run first drops the tables and state of the assets
+  it materialises. Then take the argument out again, before anything else
+  materialises it
+  (see the [dlt docs](https://dlthub.com/docs/general-usage/pipeline#refresh-pipeline-data-and-state)).
 
 ### An MCP server for agents
 
