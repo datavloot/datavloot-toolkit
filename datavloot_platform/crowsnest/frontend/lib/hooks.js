@@ -46,7 +46,9 @@ export function formatDuration(seconds) {
 
 export function formatTimestamp(ts) {
   if (!ts) return '—';
-  const date = typeof ts === 'number' ? new Date(ts * 1000) : new Date(ts);
+  // Dagster's times are seconds since 1970. Elementary's are UTC, as text that
+  // does not say so: without the Z a browser reads them as its own local time.
+  const date = new Date(typeof ts === 'number' ? ts * 1000 : ts.replace(/[T ]([\d:.]+)$/, 'T$1Z'));
   const now = new Date();
   const diff = (now - date) / 1000;
 
