@@ -26,8 +26,6 @@ def client(tmp_path, monkeypatch):
     duckdb.connect(str(db)).close()
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("CROWSNEST_DUCKDB_PATH", str(db))
-    # Nothing listens here: Dagster does not answer.
-    monkeypatch.setenv("CROWSNEST_DAGSTER_URL", "http://127.0.0.1:9/graphql")
     monkeypatch.setenv("CROWSNEST_MARIMO_URL", "http://127.0.0.1:9")
     monkeypatch.delenv("CROWSNEST_AUTH_TOKEN", raising=False)
     cn_config.reset_config()

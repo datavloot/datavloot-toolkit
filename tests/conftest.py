@@ -19,6 +19,19 @@ from datavloot_platform import cli
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _no_real_dagster():
+    """
+    Point every test at a port nothing listens on. The default is localhost:3000,
+    where the developer's own Dagster may run, and `datavloot start` cancels runs it
+    finds there. Set for the whole session: the config is cached, and a module-scoped
+    fixture can read it before a per-test one has run.
+    """
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("CROWSNEST_DAGSTER_URL", "http://127.0.0.1:9/graphql")
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _keep_signal_handlers():
     """cmd_start sets handlers for the signals that end it: keep pytest's own."""

@@ -763,9 +763,6 @@ def start(project, monkeypatch):
     # fails (it needs _winapi). Popen is faked, so the path does not matter.
     monkeypatch.setattr(cli.shutil, "which", lambda *args, **kwargs: None)
     monkeypatch.setattr(cli, "_wait_for_dagster", lambda *args: None)
-    # The real ones would reach a Dagster running on this machine and cancel its runs.
-    monkeypatch.setattr(cli, "cancel_runs", lambda *args, **kwargs: [])
-    monkeypatch.setattr(cli, "free_finished_run_slots", lambda *args: [])
 
     started = []
 

@@ -29,8 +29,6 @@ class FakeServer:
 def project(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("CROWSNEST_AUTH_TOKEN", raising=False)
-    # Never a real Dagster: a running one on :3000 would get its runs cancelled.
-    monkeypatch.setenv("CROWSNEST_DAGSTER_URL", "http://127.0.0.1:9/graphql")
     # No Dagster process left over from another test's `datavloot start`.
     from datavloot_platform.crowsnest import startup
 
@@ -124,7 +122,6 @@ def test_a_real_crows_nest_exits_while_a_tab_keeps_a_connection_open(tmp_path):
     env = {
         **os.environ,
         "CROWSNEST_DUCKDB_PATH": str(db),
-        "CROWSNEST_DAGSTER_URL": "http://127.0.0.1:9/graphql",
         "CROWSNEST_MARIMO_URL": "http://127.0.0.1:9",
     }
     env.pop("CROWSNEST_AUTH_TOKEN", None)

@@ -263,9 +263,7 @@ def test_runs_returns_what_the_runs_api_returns(client, monkeypatch):
     assert runs["runs"][0]["error"] == "dim_vessel: Binder Error: column x not found"
 
 
-def test_runs_says_when_dagster_is_not_there(client, monkeypatch):
-    monkeypatch.setenv("CROWSNEST_DAGSTER_URL", "http://127.0.0.1:9/graphql")
-    cn_config.reset_config()
+def test_runs_says_when_dagster_is_not_there(client):
     assert "Dagster" in error(call(client, "runs"))
 
 
