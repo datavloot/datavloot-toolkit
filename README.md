@@ -518,7 +518,7 @@ Opens [http://localhost:8080](http://localhost:8080) with seven panels:
 | **Data quality** | Elementary test results grouped by model with pass/fail/warn counts and a health bar. Click a model name to drill down into per-test results; click a test name to jump to a filtered view of all individual runs for that test. Includes an anomaly detection tab. |
 | **SQL editor** | SQL editor connected directly to your lake. On a laptop it can also change it: delete rows, drop a table, and so on (see [Changing data in the SQL editor](#changing-data-in-the-sql-editor)); on a shared host it is read-only. Autocomplete suggests schemas, tables and columns, also after an alias (`FROM vessels v WHERE v.`). Ctrl+Enter to run. Results paginate in the browser; no data leaves your machine. |
 | **Catalog** | Every dbt model with its full column list (sourced from the actual warehouse schema, enriched with descriptions from dbt documentation where available), a last-run timestamp from dbt's model run history, and test results grouped by check. Falls back to `information_schema` for models not tracked by Elementary. |
-| **Notebooks** | Lists all Marimo notebooks in your project's `notebooks/` folder. Click **Launch** to start a notebook and embed it directly in the panel. A **Close notebook** button in the panel header stops the Marimo process and returns you to the list. If Marimo stops for any other reason, the panel detects it within a few seconds and returns automatically. Marimo's AI (a chat about your data, generating and refactoring cells, coding agents such as Claude Code) works in these notebooks once each user sets up an AI provider in Marimo; the panel links to Marimo's guides and points to the AI panel's icon, since Marimo cannot be told to open that panel itself. |
+| **Notebooks** | Lists all Marimo notebooks in your project's `notebooks/` folder. Click **Launch** to start a notebook and embed it directly in the panel. A **Close notebook** button in the panel header stops the Marimo process and returns you to the list. If Marimo stops for any other reason, the panel detects it within a few seconds and returns automatically. Marimo's AI (a chat about your data, generating and refactoring cells) works in these notebooks once each user sets up an AI provider in Marimo; the panel links to Marimo's guides and points to the AI panel's icon, since Marimo cannot be told to open that panel itself. For an agent in your terminal, such as Claude Code, see [Coding agents in a notebook](#coding-agents-in-a-notebook). |
 
 ### Your own name, logo and colours
 
@@ -658,6 +658,30 @@ most clients ask your permission before a tool's first use.
   cannot reach a laptop at all. On a shared host it takes the same token as the
   rest: add `"headers": { "Authorization": "Bearer <token>" }` next to `url`, or
   `--header "Authorization: Bearer <token>"` to `claude mcp add`.
+
+### Coding agents in a notebook
+
+Where the MCP server only reads the lake, a coding agent in your terminal, such as
+Claude Code or Codex, can also work in a notebook you have open: read its variables,
+and add, change and run cells. It does that with `marimo pair`, a command of Marimo
+itself. These steps are for a laptop and need Marimo 0.26 or newer
+(`uv run marimo --version` shows yours):
+
+1. Install the `marimo-pair` skill once, as
+   [Marimo's guide](https://docs.marimo.io/guides/generate_with_ai/marimo_pair/)
+   says for your agent.
+2. Launch the notebook in the Notebooks panel. The agent cannot find it until a browser
+   has opened it, nor after **Close notebook**.
+3. Start the agent in the project folder and ask it to pair on the notebook. It needs
+   no token. `uv run marimo pair list` shows the notebooks it can find.
+
+- **Not the skill inside Marimo.** The `marimo` package has a skill of the same name,
+  for the agent in Marimo's own AI panel. An agent in your terminal cannot use that one.
+- **Where the data goes.** The agent's model reads what the agent prints from the
+  notebook, as with the MCP server.
+- **Claude Code and `ANTHROPIC_API_KEY`.** With that variable set, Claude Code asks
+  once whether to use the key. If you say yes, it uses the API and its credit, not
+  your subscription.
 
 ### Putting the Crows Nest on a shared host
 
