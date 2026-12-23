@@ -82,6 +82,8 @@ used while it lived here.
    uvx twine check dist/*
    ls -lh dist/
    ```
+   (In PowerShell, `ls` is `Get-ChildItem`, which has no `-lh`: use
+   `Get-ChildItem dist | Select-Object Name, @{n='MB'; e={[math]::Round($_.Length/1MB, 2)}}`.)
    `twine check` validates metadata and README rendering only — it will pass a 300 MB wheel
    without comment, which is exactly how 0.1.1 shipped 66.9 MB of frontend build inputs. So
    check the size too: **the wheel should be well under 5 MB**. If it is not, something that
@@ -121,6 +123,9 @@ used while it lived here.
    curl -s https://pypi.org/pypi/datavloot/X.Y.Z/json | python -c "import sys, json; [print(f['digests']['sha256'], f['filename']) for f in json.load(sys.stdin)['urls']]"
    sha256sum dist/*
    ```
+   (In PowerShell: `curl.exe` instead of `curl`, and `Get-FileHash dist/*` instead of
+   `sha256sum`; it prints the hashes in capitals.)
+
    `pip install datavloot==X.Y.Z` can still report the version as missing for a few minutes,
    until PyPI's index catches up with its JSON API.
 8. Tag the merge commit you built from, and push:
@@ -176,14 +181,16 @@ used while it lived here.
 
 ### Current state
 
-As of 2026-11-12:
+As of 2026-12-23:
 
-- PyPI has **0.1.0**, **0.1.1**, **0.1.2**, **0.2.0**, **0.3.0** and **0.4.0**, and the
-  release candidates **0.4.0rc1** to **rc3**; `pyproject.toml` says `0.4.0`. Git has a
+- PyPI has **0.1.0**, **0.1.1**, **0.1.2**, **0.2.0**, **0.3.0**, **0.4.0** and **1.0.0**,
+  and the release candidates **0.4.0rc1** to **rc3**; `pyproject.toml` says `1.0.0`. Git has a
   `datavloot-vX.Y.Z` tag for each of them except 0.1.0, which was never tagged. 0.2.0 is the
   first release with a GitHub release, 0.4.0 the first with the six installers attached; the
-  release candidates are marked as pre-releases, so `latest` is 0.4.0.
-- New projects get the dbt package at **0.1.1** from dbt-datavloot-optimist
+  release candidates are marked as pre-releases, so `latest` is 1.0.0.
+- 0.5.0 does not exist. `main` said `0.5.0` briefly (#201) before the release went out
+  as 1.0.0 (#206); it was never published or tagged.
+- New projects get the dbt package at **0.1.2** from dbt-datavloot-optimist
   (`DBT_PACKAGE_VERSION`).
 - The bare tag `0.1.2` (2026-09-07) in this repo has no dbt package release behind it; it looks
   like the PyPI release tagged without its prefix. With the `Release` workflow gone it triggers
