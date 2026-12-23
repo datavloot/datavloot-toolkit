@@ -178,9 +178,9 @@ A project pins the toolkit to its minor version (`datavloot[optimist]~=0.4.0`). 
 uv sync --upgrade-package datavloot
 ```
 
-A project made with a release candidate is pinned to it (`datavloot[optimist]~=0.5.0rc1`). Such a pin lets uv keep choosing release candidates, so a later upgrade can pick `0.5.1rc1` over `0.5.0`. Once the final release is out, change the pin in `pyproject.toml` to `~=0.5.0`.
+A project made with a release candidate is pinned to it (`datavloot[optimist]~=1.0.0rc1`). Such a pin lets uv keep choosing release candidates, so a later upgrade can pick `1.0.1rc1` over `1.0.0`. Once the final release is out, change the pin in `pyproject.toml` to `~=1.0.0`.
 
-Moving to a newer minor version is a change to `pyproject.toml` and `packages.yml` (see [#55](https://github.com/datavloot/datavloot-toolkit/issues/55)). From 0.5 the toolkit needs Python 3.11 or newer: a project made before then also needs `requires-python = ">=3.11,<3.15"` in its `pyproject.toml`, or uv cannot lock it.
+Moving to a newer minor version is a change to `pyproject.toml` and `packages.yml` (see [#55](https://github.com/datavloot/datavloot-toolkit/issues/55)). From 1.0 the toolkit needs Python 3.11 or newer: a project made before then also needs `requires-python = ">=3.11,<3.15"` in its `pyproject.toml`, or uv cannot lock it.
 
 Without uv, plain pip in a virtual environment of your own works too: `pip install datavloot[optimist]`, then the same steps with `pip install -e .` for `uv sync` and without `uv run`. The installer then picks the newest versions within the bounds rather than the tested ones; uv is the supported route.
 
