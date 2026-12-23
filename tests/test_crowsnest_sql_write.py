@@ -50,8 +50,6 @@ def warehouse(tmp_path, request, monkeypatch):
 
     monkeypatch.delenv("CROWSNEST_AUTH_TOKEN", raising=False)
     monkeypatch.delenv("CROWSNEST_SQL_WRITE", raising=False)
-    # Nothing listens here, so no real Dagster on :3000 can make a test wait for its run.
-    monkeypatch.setenv("CROWSNEST_DAGSTER_URL", "http://127.0.0.1:9/graphql")
     cn_config.reset_config()
     yield info
     cn_config.reset_config()
@@ -310,7 +308,7 @@ def test_a_running_pipeline_is_not_written_across(writer, monkeypatch):
 
 
 def test_no_dagster_means_no_run_to_wait_for(warehouse):
-    """CROWSNEST_DAGSTER_URL points at a closed port (the warehouse fixture)."""
+    """CROWSNEST_DAGSTER_URL points at a closed port (conftest.py)."""
     client = _client("127.0.0.1")
     assert run(client, f"DELETE FROM {TABLE} WHERE k = 1").status_code == 200
 
