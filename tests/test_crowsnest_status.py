@@ -35,7 +35,8 @@ def warehouse(tmp_path, monkeypatch):
     con.execute("CREATE SCHEMA probe_elementary")
     con.execute(
         "CREATE TABLE probe_elementary.elementary_test_results ("
-        "test_unique_id VARCHAR, status VARCHAR, detected_at TIMESTAMP)"
+        "test_unique_id VARCHAR, table_name VARCHAR, status VARCHAR, detected_at TIMESTAMP, "
+        "test_name VARCHAR AS (test_unique_id), column_name VARCHAR AS ('id'), test_type VARCHAR AS ('dbt_test'))"
     )
     con.close()
     monkeypatch.chdir(tmp_path)
@@ -187,12 +188,12 @@ def test_quality_counts_each_test_once_by_its_latest_result(client, warehouse):
     con = duckdb.connect(str(warehouse))
     con.execute("""
         INSERT INTO probe_elementary.elementary_test_results VALUES
-        ('t1', 'fail', now() - INTERVAL 2 DAY),
-        ('t1', 'pass', now() - INTERVAL 1 DAY),   -- fixed since: passes now
-        ('t2', 'pass', now() - INTERVAL 2 DAY),
-        ('t2', 'fail', now() - INTERVAL 1 DAY),   -- broke since: fails now
-        ('t3', 'pass', now() - INTERVAL 1 DAY),
-        ('t4', 'fail', now() - INTERVAL 30 DAY)   -- no result in a week: dropped
+        ('t1', 'orders', 'fail', now() - INTERVAL 2 DAY),
+        ('t1', 'orders', 'pass', now() - INTERVAL 1 DAY),      -- fixed since: passes now
+        ('t2', 'customers', 'pass', now() - INTERVAL 2 DAY),
+        ('t2', 'customers', 'fail', now() - INTERVAL 1 DAY),   -- broke since: fails now
+        ('t3', 'orders', 'pass', now() - INTERVAL 1 DAY),
+        ('t4', 'orders', 'fail', now() - INTERVAL 30 DAY)      -- no result in a week: dropped
     """)
     con.close()
 
@@ -200,3 +201,51 @@ def test_quality_counts_each_test_once_by_its_latest_result(client, warehouse):
     assert summary["total_tests"] == 3
     assert summary["by_status"] == {"pass": 2, "fail": 1}
     assert summary["health_score"] == pytest.approx(66.7)
+
+    # The panel's table per model counts the same way, so it adds up to the header.
+    assert client.get("/api/quality/by-model").json()["models"] == [
+        {"model": "customers", "pass": 0, "fail": 1, "warn": 0, "error": 0},
+        {"model": "orders", "pass": 2, "fail": 0, "warn": 0, "error": 0},
+    ]
+    # And so does a table opened from there: t1 is not still failing, t4 is gone.
+    tests = client.get("/api/quality/by-test", params={"model": "orders"}).json()["tests"]
+    assert [(t["test_name"], t["pass"], t["fail"]) for t in tests] == [("t1", 1, 0), ("t3", 1, 0)]
+
+
+def test_an_anomaly_test_counts_by_its_worst_column(client, warehouse):
+    import duckdb
+
+    con = duckdb.connect(str(warehouse))
+    con.execute("""
+        INSERT INTO probe_elementary.elementary_test_results VALUES
+        ('t1', 'orders', 'pass', now() - INTERVAL 1 DAY),   -- one row per column, at one moment
+        ('t1', 'orders', 'fail', now() - INTERVAL 1 DAY),
+        ('t1', 'orders', 'pass', now() - INTERVAL 1 DAY),
+        ('t2', 'orders', 'warn', now() - INTERVAL 1 DAY),
+        ('t2', 'orders', 'pass', now() - INTERVAL 1 DAY)
+    """)
+    con.close()
+
+    assert client.get("/api/quality/summary").json()["by_status"] == {"fail": 1, "warn": 1}
+    assert client.get("/api/quality/by-model").json()["models"] == [
+        {"model": "orders", "pass": 0, "fail": 1, "warn": 1, "error": 0},
+    ]
+
+
+def test_a_skipped_test_keeps_its_last_result(client, warehouse):
+    import duckdb
+
+    con = duckdb.connect(str(warehouse))
+    con.execute("""
+        INSERT INTO probe_elementary.elementary_test_results VALUES
+        ('t1', 'orders', 'pass', now() - INTERVAL 2 DAY),
+        ('t1', 'orders', 'skipped', now() - INTERVAL 1 DAY),   -- its model failed
+        ('t2', 'orders', 'fail', now() - INTERVAL 2 DAY),
+        ('t2', 'orders', 'skipped', now() - INTERVAL 1 DAY)
+    """)
+    con.close()
+
+    assert client.get("/api/quality/summary").json()["by_status"] == {"pass": 1, "fail": 1}
+    assert client.get("/api/quality/by-model").json()["models"] == [
+        {"model": "orders", "pass": 1, "fail": 1, "warn": 0, "error": 0},
+    ]

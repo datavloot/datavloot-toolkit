@@ -24,6 +24,32 @@ def _records(df) -> list:
     return json.loads(df.to_json(orient="records", date_format="iso", default_handler=str))
 
 
+def _latest_results() -> str:
+    """
+    Every test's latest result, as a subquery: how the data stands now.
+
+    Not every result of the last seven days added up, which counted a test
+    once per run and kept a test red after it passed again. A test with no
+    result in seven days drops out, so a test removed from the project does
+    not stay in the count.
+
+    An anomaly test can write several rows, one per column or metric, all at
+    the same moment: the worst one counts. A test skipped because its model
+    failed keeps its last result from those seven days.
+    """
+    return f"""(
+        SELECT *
+        FROM {_schema()}.elementary_test_results
+        WHERE detected_at >= CURRENT_DATE - INTERVAL '7 days'
+          AND lower(status) <> 'skipped'
+        QUALIFY ROW_NUMBER() OVER (
+            PARTITION BY test_unique_id
+            ORDER BY detected_at DESC,
+                CASE lower(status) WHEN 'error' THEN 0 WHEN 'fail' THEN 1 WHEN 'warn' THEN 2 ELSE 3 END
+        ) = 1
+    )"""
+
+
 @router.get("/test-results")
 def get_test_results(limit: int = 100):
     conn = None
@@ -60,31 +86,14 @@ def get_test_results(limit: int = 100):
 
 @router.get("/summary")
 def quality_summary():
-    """
-    How the data stands now: every test's latest result, counted once.
-
-    Not every result of the last seven days added up, which counted a test
-    once per run and kept a test red after it passed again. A test with no
-    result in seven days drops out, so a test removed from the project does
-    not stay in the count.
-    """
+    """The tests by their latest result, over all tables."""
     conn = None
     try:
         conn = get_conn(read_only=True)
         df = conn.execute(
             f"""
-            WITH latest AS (
-                SELECT
-                    status,
-                    detected_at,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY test_unique_id ORDER BY detected_at DESC
-                    ) AS n
-                FROM {_schema()}.elementary_test_results
-            )
             SELECT status, COUNT(*) AS count, MAX(detected_at) AS last_result
-            FROM latest
-            WHERE n = 1 AND detected_at >= CURRENT_DATE - INTERVAL '7 days'
+            FROM {_latest_results()}
             GROUP BY status
             """
         ).fetchall()  # not fetchdf: a summary needs no pandas
@@ -115,14 +124,14 @@ def quality_summary():
 
 @router.get("/by-model")
 def quality_by_model():
+    """The tests by their latest result, per table."""
     conn = None
     try:
         conn = get_conn(read_only=True)
         df = conn.execute(
             f"""
             SELECT table_name, status, COUNT(*) as count
-            FROM {_schema()}.elementary_test_results
-            WHERE detected_at >= CURRENT_DATE - INTERVAL '7 days'
+            FROM {_latest_results()}
             GROUP BY table_name, status
             ORDER BY table_name
             """
@@ -181,6 +190,7 @@ def get_anomalies(limit: int = 50):
 
 @router.get("/by-test")
 def quality_by_test(model: str):
+    """The tests of one table by their latest result."""
     conn = None
     try:
         conn = get_conn(read_only=True)
@@ -195,7 +205,7 @@ def quality_by_test(model: str):
                 COUNT(*) FILTER (WHERE status = 'warn') AS warn,
                 COUNT(*) FILTER (WHERE status = 'error') AS error,
                 MAX(detected_at) AS last_run
-            FROM {_schema()}.elementary_test_results
+            FROM {_latest_results()}
             WHERE table_name = ?
             GROUP BY test_name
             ORDER BY test_name
